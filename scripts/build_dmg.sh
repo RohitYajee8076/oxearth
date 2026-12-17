@@ -18,7 +18,7 @@ app="$work/volume/OxEarth.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 chmod 755 "$app" "$app/Contents" "$app/Contents/MacOS" "$app/Contents/Resources"
 install -m 755 "$bin/OxEarthApp" "$app/Contents/MacOS/OxEarthApp"
-lipo -verify_arch arm64 "$app/Contents/MacOS/OxEarthApp"
+lipo "$app/Contents/MacOS/OxEarthApp" -verify_arch arm64
 plist="$app/Contents/Info.plist"
 install -m 644 app/Resources/Info.plist "$plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $version" "$plist"

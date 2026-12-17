@@ -28,7 +28,7 @@ mounted=1
 app="$mount/OxEarth.app"
 [[ -d "$app" && ! -L "$app" ]] || { echo "OxEarth.app is missing from the mounted image." >&2; exit 1; }
 codesign --verify --deep --strict "$app"
-lipo -verify_arch arm64 "$app/Contents/MacOS/OxEarthApp"
+lipo "$app/Contents/MacOS/OxEarthApp" -verify_arch arm64
 version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")
 [[ "$version" == 0.3.0 ]] || { echo "Unexpected bundle version: $version" >&2; exit 1; }
 [[ -L "$mount/Applications" && $(readlink "$mount/Applications") == /Applications ]] \

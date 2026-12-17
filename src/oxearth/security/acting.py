@@ -59,6 +59,15 @@ def _process_start(pid: int) -> tuple[int, int]:
         class _FILETIME(ctypes.Structure):
             _fields_ = [("dwLowDateTime", ctypes.c_uint32), ("dwHighDateTime", ctypes.c_uint32)]
         k32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+        k32.GetCurrentProcess.restype = ctypes.c_void_p
+        k32.GetProcessTimes.argtypes = [
+            ctypes.c_void_p,
+            ctypes.POINTER(_FILETIME),
+            ctypes.POINTER(_FILETIME),
+            ctypes.POINTER(_FILETIME),
+            ctypes.POINTER(_FILETIME),
+        ]
+        k32.GetProcessTimes.restype = ctypes.c_int
         handle = k32.GetCurrentProcess()
         ct, et, kt, ut = _FILETIME(), _FILETIME(), _FILETIME(), _FILETIME()
         if k32.GetProcessTimes(handle, ctypes.byref(ct), ctypes.byref(et), ctypes.byref(kt), ctypes.byref(ut)):

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import stat
 
 import httpx
@@ -217,7 +218,8 @@ def test_app_notes_and_orbit_titles_remain_private(tmp_path):
     notes = AppNotes(path)
     notes.set("  TEXTｅDIT  ", "The source editor uses an unusual menu.")
     assert notes.get("textedit") == "The source editor uses an unusual menu."
-    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    if os.name != "nt":
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600
     with pytest.raises(ValueError):
         notes.set("TextEdit", "x" * (MAX_NOTE_LENGTH + 1))
     alias = tmp_path / "alias.json"

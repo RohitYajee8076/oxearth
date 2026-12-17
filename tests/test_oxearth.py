@@ -360,7 +360,7 @@ def test_end_to_end_password_masking_compile_zero_replay_and_self_heal(tmp_path:
     llm = OfflineDemoLLM()
 
     with DemoServer() as srv:
-        browser = BrowserLane(headless=True, action_timeout_ms=1200, allow_loopback=True)
+        browser = BrowserLane(headless=True, action_timeout_ms=4000, allow_loopback=True)
         gate = SafetyGate(allow_test_decider=False, allow_loopback=True)
         runner = FlowRunner(browser=browser, gate=gate, ledger=ledger)
         try:

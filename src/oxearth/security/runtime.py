@@ -103,8 +103,9 @@ def _current_windows_sid() -> str:
 
 def _apply_and_verify_windows_private_dacl(path: Path) -> None:
     sid = _current_windows_sid()
+    inherit = "(OI)(CI)" if path.is_dir() else ""
     proc = subprocess.run(
-        ["icacls", str(path), "/inheritance:r", "/grant:r", f"*{sid}:(OI)(CI)F", "*S-1-5-18:(OI)(CI)F"],
+        ["icacls", str(path), "/inheritance:r", "/grant:r", f"*{sid}:{inherit}F", f"*S-1-5-18:{inherit}F"],
         capture_output=True,
         text=True,
         timeout=15,

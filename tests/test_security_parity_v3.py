@@ -282,7 +282,8 @@ def test_egress_persists_private_policy_and_rejects_invalid_policy(private_direc
         EgressPolicy.load(path).validate_provider_url("https://api.example.com")
     policy = EgressPolicy(["api.example.com"], role_hosts={"decider": ["decider.example.com"]})
     policy.save(path)
-    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    if os.name != "nt":
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600
     assert EgressPolicy.load(path).validate_provider_url("https://decider.example.com", "decider")
     EgressPolicy(["api.example.com"], local_only=True).save(path)
     with pytest.raises(EgressPolicyError, match="loopback only"):
@@ -365,7 +366,8 @@ def test_acting_lock_excludes_a_separate_process_and_records_start_time(private_
         assert metadata["pid"] == os.getpid()
         assert metadata["start_time_sec"] > 0
         assert 0 <= metadata["start_time_usec"] < 1_000_000
-        assert stat.S_IMODE(path.stat().st_mode) == 0o600
+        if os.name != "nt":
+            assert stat.S_IMODE(path.stat().st_mode) == 0o600
         assert subprocess.run([sys.executable, "-c", contender, str(path)], timeout=5).returncode == 42
         with pytest.raises(ActingLockError, match="Another OxEarth"):
             with ActingLock(path):
