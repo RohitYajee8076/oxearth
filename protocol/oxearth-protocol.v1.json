@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oxearth.dev/protocol/oxearth-protocol.v1.json",
+  "title": "OxEarth Wire Protocol v1",
+  "description": "Versioned loopback WebSocket contract between native OS clients (macOS Swift, Windows/Linux) and the OxEarth Brain.",
+  "type": "object",
+  "required": ["type"],
+  "properties": {
+    "type": {
+      "type": "string",
+      "enum": [
+        "session.hello",
+        "session.ready",
+        "state.update",
+        "frame.update",
+        "task.start",
+        "task.stop",
+        "task.done",
+        "action.dispatch",
+        "action.result",
+        "confirm.request",
+        "confirm.response",
+        "mode.set",
+        "workflow.pin",
+        "workflow.replay",
+        "workflow.list",
+        "workflow.list_result",
+        "error"
+      ]
+    },
+    "protocol_version": { "type": "integer", "const": 1 },
+    "mode": { "type": "string", "enum": ["dry-run", "background", "drive", "guide"] },
+    "state": { "type": "string", "enum": ["idle", "listening", "thinking", "working", "paused", "error", "done"] }
+  },
+  "additionalProperties": true
+}

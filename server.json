@@ -1,0 +1,26 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.rohityajee8076/oxearth",
+  "description": "macOS AI companion: parallel browser tasks, quiet watches, local habit memory, and MCP tools.",
+  "version": "0.3.0",
+  "repository": {
+    "url": "https://github.com/RohitYajee8076/oxearth",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "oxearth",
+      "version": "0.3.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ]
+    }
+  ]
+}

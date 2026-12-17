@@ -1,0 +1,439 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oxearth.dev/protocol/oxearth-protocol.v2.json",
+  "title": "OxEarth Wire Protocol v2",
+  "description": "Versioned loopback WebSocket JSON contract between native OS clients (macOS Swift, Windows/Linux) and the OxEarth v2 Streaming Brain. Fully backwards compatible with v1.",
+  "type": "object",
+  "required": ["type"],
+  "oneOf": [
+    { "$ref": "#/$defs/ClientToBrain" },
+    { "$ref": "#/$defs/BrainToClient" }
+  ],
+  "properties": {
+    "type": {
+      "type": "string",
+      "enum": [
+        "session.hello",
+        "frame.update",
+        "task.run",
+        "task.start",
+        "task.stop",
+        "mode.set",
+        "action.result",
+        "confirm.response",
+        "watch.start",
+        "watch.stop",
+        "watch.list",
+        "orbit.list",
+        "mcp.list",
+        "memory.list",
+        "memory.clear",
+        "workflow.pin",
+        "workflow.replay",
+        "workflow.list",
+        "session.ready",
+        "status",
+        "state.update",
+        "orbit.update",
+        "watch.update",
+        "action.dispatch",
+        "confirm.request",
+        "task.done",
+        "mcp.list_result",
+        "memory.list_result",
+        "workflow.list_result",
+        "error"
+      ]
+    },
+    "protocol_version": {
+      "type": "integer",
+      "enum": [1, 2]
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["dry-run", "background", "drive", "guide"]
+    },
+    "state": {
+      "type": "string",
+      "enum": ["idle", "listening", "thinking", "working", "confirm", "paused", "error", "done"]
+    }
+  },
+  "$defs": {
+    "RectBox": {
+      "type": "object",
+      "required": ["x", "y", "w", "h"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "w": { "type": "number" },
+        "h": { "type": "number" }
+      }
+    },
+    "ChromeProfile": {
+      "type": "object",
+      "required": ["dir", "name"],
+      "properties": {
+        "dir": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "gaia_name": { "type": "string" }
+      }
+    },
+    "SixClocks": {
+      "type": "object",
+      "description": "Six-clock speed telemetry measured in milliseconds from task receipt.",
+      "properties": {
+        "endpoint_ms": { "type": ["integer", "null"] },
+        "feedback_ms": { "type": ["integer", "null"] },
+        "pointer_ms": { "type": ["integer", "null"] },
+        "action_ms": { "type": ["integer", "null"] },
+        "answer_ms": { "type": ["integer", "null"] },
+        "done_ms": { "type": ["integer", "null"] }
+      }
+    },
+    "OrbitStep": {
+      "type": "object",
+      "required": ["index", "command", "lane", "intent", "elapsed_ms", "ok", "verified"],
+      "properties": {
+        "index": { "type": "integer" },
+        "command": { "type": "string" },
+        "lane": { "type": "string", "enum": ["native", "cdp", "mcp"] },
+        "intent": { "type": "string" },
+        "elapsed_ms": { "type": "integer" },
+        "ok": { "type": "boolean" },
+        "verified": { "type": "boolean" },
+        "verified_value": { "type": ["string", "null"] },
+        "detail": { "type": "string" }
+      }
+    },
+    "OrbitSummary": {
+      "type": "object",
+      "required": ["orbit_id", "prompt", "lane", "status", "steps", "clocks"],
+      "properties": {
+        "orbit_id": { "type": "string", "pattern": "^orbit-[0-9a-f]{8}$" },
+        "prompt": { "type": "string" },
+        "lane": { "type": "string", "enum": ["auto", "cdp", "native", "mcp"] },
+        "mode": { "type": "string", "enum": ["dry-run", "background", "drive", "guide"] },
+        "status": {
+          "type": "string",
+          "enum": ["queued", "thinking", "working", "confirm", "paused", "done", "error", "cancelled", "interrupted"]
+        },
+        "summary": { "type": "string" },
+        "llm_calls": { "type": "integer" },
+        "created_at": { "type": "string" },
+        "updated_at": { "type": "string" },
+        "steps": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/OrbitStep" }
+        },
+        "clocks": { "$ref": "#/$defs/SixClocks" }
+      }
+    },
+    "WatcherSummary": {
+      "type": "object",
+      "required": ["watch_id", "name", "source", "active", "checks", "triggers"],
+      "properties": {
+        "watch_id": { "type": "string" },
+        "name": { "type": "string" },
+        "source": { "type": "string", "enum": ["frame", "cdp"] },
+        "condition": { "type": "string" },
+        "url": { "type": "string" },
+        "interval_s": { "type": "number" },
+        "auto_action": { "type": ["string", "null"] },
+        "active": { "type": "boolean" },
+        "checks": { "type": "integer" },
+        "triggers": { "type": "integer" },
+        "llm_calls": { "type": "integer" },
+        "last_change": { "type": ["string", "null"] },
+        "last_excerpt": { "type": "string" }
+      }
+    },
+    "MemorySummary": {
+      "type": "object",
+      "required": ["version", "patterns_count", "preferred_chrome_profile_dir", "preferred_profiles_by_host", "frequent_apps", "app_hints", "patterns"],
+      "properties": {
+        "version": { "const": 1 },
+        "patterns_count": { "type": "integer", "minimum": 0 },
+        "preferred_chrome_profile_dir": { "type": ["string", "null"] },
+        "preferred_profiles_by_host": {
+          "type": "object",
+          "additionalProperties": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 1 } }
+        },
+        "frequent_apps": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 1 } },
+        "app_hints": { "type": "object", "additionalProperties": { "type": "array", "items": { "type": "string" } } },
+        "patterns": { "type": "array", "items": { "type": "object" }, "maxItems": 15 }
+      }
+    },
+    "ClientToBrain": {
+      "oneOf": [
+        {
+          "title": "session.hello",
+          "required": ["type", "client_nonce", "owner_proof"],
+          "properties": {
+            "type": { "const": "session.hello" },
+            "protocol_version": { "type": "integer", "enum": [1, 2] },
+            "client_nonce": { "type": "string", "minLength": 16 },
+            "owner_proof": { "type": "string", "minLength": 64 },
+            "os": { "type": "string" },
+            "mode": { "type": "string", "enum": ["dry-run", "background", "drive", "guide"] }
+          }
+        },
+        {
+          "title": "frame.update",
+          "required": ["type", "secure_field_held"],
+          "properties": {
+            "type": { "const": "frame.update" },
+            "frame_hash": { "type": "string" },
+            "front_app": { "type": "string" },
+            "bundle_id": { "type": "string" },
+            "window_title": { "type": "string" },
+            "active_url": { "type": "string" },
+            "screen_width": { "type": "number" },
+            "screen_height": { "type": "number" },
+            "secure_field_held": { "type": "boolean" },
+            "dirty_rect": { "oneOf": [{ "$ref": "#/$defs/RectBox" }, { "type": "null" }] },
+            "profiles": { "type": "array", "items": { "$ref": "#/$defs/ChromeProfile" } },
+            "elements": { "type": "array", "items": { "type": "object" } },
+            "jpeg_b64": { "type": "string" }
+          }
+        },
+        {
+          "title": "task.run",
+          "required": ["type", "text"],
+          "properties": {
+            "type": { "const": "task.run" },
+            "task_id": { "type": "string" },
+            "orbit_id": { "type": "string" },
+            "lane": { "type": "string", "enum": ["auto", "cdp", "native", "mcp"] },
+            "mode": { "type": "string", "enum": ["dry-run", "background", "drive", "guide"] },
+            "text": { "type": "string" }
+          }
+        },
+        {
+          "title": "task.stop",
+          "required": ["type"],
+          "properties": {
+            "type": { "const": "task.stop" },
+            "orbit_id": { "type": "string" },
+            "reason": { "type": "string" },
+            "stop_watches": { "type": "boolean" }
+          }
+        },
+        {
+          "title": "mode.set",
+          "required": ["type", "mode"],
+          "properties": {
+            "type": { "const": "mode.set" },
+            "mode": { "type": "string", "enum": ["dry-run", "background", "drive", "guide"] }
+          }
+        },
+        {
+          "title": "action.result",
+          "required": ["type", "action_id", "ok"],
+          "properties": {
+            "type": { "const": "action.result" },
+            "action_id": { "type": "string" },
+            "orbit_id": { "type": "string" },
+            "ok": { "type": "boolean" },
+            "detail": { "type": "string" },
+            "verified": { "type": "boolean" },
+            "verified_value": { "type": ["string", "null"] },
+            "snapshot": { "type": "object" }
+          }
+        },
+        {
+          "title": "confirm.response",
+          "required": ["type", "confirm_id", "allow"],
+          "properties": {
+            "type": { "const": "confirm.response" },
+            "confirm_id": { "type": "string" },
+            "ticket_nonce": { "type": "string" },
+            "frame_hash": { "type": "string" },
+            "allow": { "type": "boolean" }
+          }
+        },
+        {
+          "title": "watch.start",
+          "required": ["type", "name"],
+          "properties": {
+            "type": { "const": "watch.start" },
+            "watch_id": { "type": "string" },
+            "name": { "type": "string" },
+            "source": { "type": "string", "enum": ["frame", "cdp"] },
+            "condition": { "type": "string" },
+            "url": { "type": "string" },
+            "interval_s": { "type": "number" },
+            "auto_action": { "type": ["string", "null"] }
+          }
+        },
+        {
+          "title": "watch.stop",
+          "required": ["type"],
+          "properties": {
+            "type": { "const": "watch.stop" },
+            "watch_id": { "type": "string" }
+          }
+        },
+        {
+          "title": "watch.list",
+          "required": ["type"],
+          "properties": { "type": { "const": "watch.list" } }
+        },
+        {
+          "title": "orbit.list",
+          "required": ["type"],
+          "properties": { "type": { "const": "orbit.list" } }
+        },
+        {
+          "title": "mcp.list",
+          "required": ["type"],
+          "properties": { "type": { "const": "mcp.list" } }
+        },
+        {
+          "title": "memory.list",
+          "required": ["type"],
+          "properties": { "type": { "const": "memory.list" } }
+        },
+        {
+          "title": "memory.clear",
+          "required": ["type"],
+          "properties": { "type": { "const": "memory.clear" } }
+        }
+      ]
+    },
+    "BrainToClient": {
+      "oneOf": [
+        {
+          "title": "session.ready",
+          "required": ["type", "protocol_version", "brain_proof"],
+          "properties": {
+            "type": { "const": "session.ready" },
+            "protocol_version": { "type": "integer", "enum": [1, 2] },
+            "supported_protocols": { "type": "array", "items": { "type": "integer" } },
+            "version": { "type": "string" },
+            "brain_proof": { "type": "string" },
+            "model": { "type": "string" },
+            "llm_configured": { "type": "boolean" },
+            "mode": { "type": "string" },
+            "profiles": { "type": "array", "items": { "$ref": "#/$defs/ChromeProfile" } },
+            "orbits": { "type": "array", "items": { "$ref": "#/$defs/OrbitSummary" } },
+            "watchers": { "type": "array", "items": { "$ref": "#/$defs/WatcherSummary" } },
+            "mcp_tools": { "type": "array", "items": { "type": "object" } }
+          }
+        },
+        {
+          "title": "status",
+          "required": ["type", "state"],
+          "properties": {
+            "type": { "const": "status" },
+            "state": {
+              "type": "string",
+              "enum": ["idle", "listening", "thinking", "working", "confirm", "paused", "error", "done"]
+            },
+            "label": { "type": "string" },
+            "orbit_id": { "type": ["string", "null"] }
+          }
+        },
+        {
+          "title": "orbit.update",
+          "required": ["type", "orbits"],
+          "properties": {
+            "type": { "const": "orbit.update" },
+            "orbits": { "type": "array", "items": { "$ref": "#/$defs/OrbitSummary" } }
+          }
+        },
+        {
+          "title": "watch.update",
+          "required": ["type", "watchers"],
+          "properties": {
+            "type": { "const": "watch.update" },
+            "event": { "type": "string", "enum": ["list", "started", "stopped", "triggered"] },
+            "watcher": { "$ref": "#/$defs/WatcherSummary" },
+            "change": { "type": "object" },
+            "watchers": { "type": "array", "items": { "$ref": "#/$defs/WatcherSummary" } }
+          }
+        },
+        {
+          "title": "action.dispatch",
+          "required": ["type", "action_id", "command", "args"],
+          "properties": {
+            "type": { "const": "action.dispatch" },
+            "action_id": { "type": "string" },
+            "orbit_id": { "type": ["string", "null"] },
+            "mode": { "type": "string" },
+            "command": { "type": "string" },
+            "args": { "type": "object" },
+            "intent": { "type": "string" },
+            "badge": { "type": "string" },
+            "target_frame": { "oneOf": [{ "$ref": "#/$defs/RectBox" }, { "type": "null" }] },
+            "expected_frame_hash": { "type": "string" }
+          }
+        },
+        {
+          "title": "confirm.request",
+          "required": ["type", "confirm_id", "ticket_nonce", "command", "action_summary"],
+          "properties": {
+            "type": { "const": "confirm.request" },
+            "confirm_id": { "type": "string" },
+            "orbit_id": { "type": ["string", "null"] },
+            "ticket_nonce": { "type": "string" },
+            "command": { "type": "string" },
+            "action_summary": { "type": "string" },
+            "intent": { "type": "string" },
+            "reason": { "type": "string" },
+            "target_frame": { "oneOf": [{ "$ref": "#/$defs/RectBox" }, { "type": "null" }] },
+            "ttl_s": { "type": "integer" }
+          }
+        },
+        {
+          "title": "task.done",
+          "required": ["type", "task_id", "ok", "summary", "elapsed_ms"],
+          "properties": {
+            "type": { "const": "task.done" },
+            "task_id": { "type": "string" },
+            "orbit_id": { "type": ["string", "null"] },
+            "ok": { "type": "boolean" },
+            "summary": { "type": "string" },
+            "elapsed_ms": { "type": "integer" },
+            "llm_calls": { "type": "integer" },
+            "source": { "type": "string" },
+            "steps_count": { "type": "integer" },
+            "endpoint_ms": { "type": ["integer", "null"] },
+            "feedback_ms": { "type": ["integer", "null"] },
+            "pointer_ms": { "type": ["integer", "null"] },
+            "action_ms": { "type": ["integer", "null"] },
+            "answer_ms": { "type": ["integer", "null"] },
+            "done_ms": { "type": ["integer", "null"] },
+            "clocks": { "$ref": "#/$defs/SixClocks" }
+          }
+        },
+        {
+          "title": "mcp.list_result",
+          "required": ["type", "tools"],
+          "properties": {
+            "type": { "const": "mcp.list_result" },
+            "tools": { "type": "array", "items": { "type": "object" } }
+          }
+        },
+        {
+          "title": "memory.list_result",
+          "required": ["type", "memory"],
+          "properties": {
+            "type": { "const": "memory.list_result" },
+            "memory": { "$ref": "#/$defs/MemorySummary" }
+          }
+        },
+        {
+          "title": "error",
+          "required": ["type", "message"],
+          "properties": {
+            "type": { "const": "error" },
+            "orbit_id": { "type": ["string", "null"] },
+            "message": { "type": "string" }
+          }
+        }
+      ]
+    }
+  },
+  "additionalProperties": true
+}

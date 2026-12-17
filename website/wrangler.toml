@@ -1,0 +1,8 @@
+name = "oxearth-website"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/", "/trust/", "/benchmarks/", "/vs/"]

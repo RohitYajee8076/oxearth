@@ -1,0 +1,35 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# Swift / macOS
+.build/
+.swiftpm/
+.DS_Store
+TemporaryDirectory.*/
+
+# Local run output and tooling
+runs/
+node_modules/
+flows/*.oxflow.yaml
+!flows/demo.oxflow.yaml
+
+# Secrets and signing material (never commit)
+.env
+.env.*
+!.env.example
+.dev.vars
+.wrangler/
+*.p12
+*.pem
+*.keychain-db
+
+# Local agent/study notes (stay on disk, never on public GitHub)
+MEMORY.md
+freefall.md
+SQUAD.md

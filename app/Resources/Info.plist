@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>en</string>
+  <key>CFBundleExecutable</key>
+  <string>OxEarthApp</string>
+  <key>CFBundleIconFile</key>
+  <string>AppIcon</string>
+  <key>CFBundleIdentifier</key>
+  <string>dev.oxearth.app</string>
+  <key>CFBundleInfoDictionaryVersion</key>
+  <string>6.0</string>
+  <key>CFBundleName</key>
+  <string>OxEarth</string>
+  <key>CFBundleDisplayName</key>
+  <string>OxEarth</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleShortVersionString</key>
+  <string>0.3.0</string>
+  <key>CFBundleVersion</key>
+  <string>3</string>
+  <key>LSMinimumSystemVersion</key>
+  <string>14.0</string>
+  <key>LSUIElement</key>
+  <true/>
+  <key>NSHighResolutionCapable</key>
+  <true/>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>OxEarth uses the microphone only while you activate voice input.</string>
+  <key>NSSpeechRecognitionUsageDescription</key>
+  <string>OxEarth uses on-device Apple Speech Recognition by default to turn your spoken commands into actions.</string>
+  <key>NSScreenCaptureUsageDescription</key>
+  <string>OxEarth captures your screen while connected so it can see visible controls and pause on password fields. Frames go only to the AI model you configured.</string>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>OxEarth sends Apple Events to other apps only when you ask it to control them, for example to open a document or show a window.</string>
+  <key>NSHumanReadableCopyright</key>
+  <string>Copyright © 2026 OxEarth Contributors</string>
+</dict>
+</plist>

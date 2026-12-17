@@ -1,0 +1,119 @@
+name: Bug report
+description: Something is broken or does not behave as you expected.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug.
+
+        **Is this a security problem?** Please do not use this form. Use [private vulnerability reporting](https://github.com/RohitYajee8076/oxearth/security/advisories/new) instead.
+
+        **Never paste API keys, tokens, passwords, or personal data.** Logs and screenshots can contain them. Read what you paste and remove anything private first.
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Before you submit
+      options:
+        - label: I removed every API key, token, password, personal email, and private hostname from everything I paste below.
+          required: true
+        - label: This is not a security vulnerability.
+          required: true
+        - label: I searched the existing issues and did not find this bug.
+          required: true
+  - type: input
+    id: macos_version
+    attributes:
+      label: macOS version
+      description: Run `sw_vers -productVersion` in Terminal.
+      placeholder: "For example: 14.6"
+    validations:
+      required: true
+  - type: input
+    id: oxearth_version
+    attributes:
+      label: OxEarth version
+      description: Run `oxearth --version` in Terminal.
+      placeholder: "For example: oxearth 0.3.0"
+    validations:
+      required: true
+  - type: input
+    id: python_version
+    attributes:
+      label: Python version
+      description: Run `python3 --version` in Terminal.
+      placeholder: "For example: Python 3.12.4"
+    validations:
+      required: true
+  - type: input
+    id: swift_version
+    attributes:
+      label: Swift version
+      description: Only if you built the app from source. Run `swift --version` in Terminal.
+      placeholder: "For example: Apple Swift version 6.0"
+    validations:
+      required: false
+  - type: textarea
+    id: doctor_output
+    attributes:
+      label: "`oxearth doctor` output"
+      description: |
+        Run `oxearth doctor` and paste the full output. It does not print your API key.
+        It does print your model base URL. Remove it if the URL is private.
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      description: Which mode were you using?
+      options:
+        - dry-run
+        - background
+        - drive
+        - guide
+        - Not sure
+    validations:
+      required: false
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: What happened?
+      description: Tell us what you saw. Short and clear is best.
+    validations:
+      required: true
+  - type: textarea
+    id: expected_behavior
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction_steps
+    attributes:
+      label: Steps to reproduce
+      description: Give the exact steps, including the request you gave OxEarth if it matters.
+      placeholder: |
+        1. Open OxEarth
+        2. Ask it to ...
+        3. See the problem
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and error messages
+      description: |
+        Paste only the lines that matter. Remove API keys, tokens, passwords, and personal data first.
+      render: shell
+    validations:
+      required: false
+  - type: textarea
+    id: additional_context
+    attributes:
+      label: Anything else?
+      description: Screenshots are welcome. Hide anything private first.
+    validations:
+      required: false

@@ -1,0 +1,76 @@
+name: Feature request
+description: Suggest an idea or an improvement for OxEarth.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for sharing an idea.
+
+        OxEarth can see your screen and act on your Mac. New features that touch more data, add actions, or need new permissions get extra care, so please fill in the privacy section.
+
+        **Is this a security problem?** Please do not use this form. Use [private vulnerability reporting](https://github.com/RohitYajee8076/oxearth/security/advisories/new) instead.
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Before you submit
+      options:
+        - label: I searched the existing issues and did not find this request.
+          required: true
+        - label: I did not include any API keys, tokens, passwords, or personal data.
+          required: true
+  - type: textarea
+    id: use_case
+    attributes:
+      label: Use case
+      description: What are you trying to do, and what gets in your way today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposed_ux
+    attributes:
+      label: Proposed experience
+      description: How should it work for you? Tell us what you would say, click, or see. Sketches are welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+      description: Other ways you tried to solve this, or other tools that do it well.
+    validations:
+      required: false
+  - type: dropdown
+    id: privacy_impact
+    attributes:
+      label: What would this feature touch?
+      description: Select everything that applies.
+      multiple: true
+      options:
+        - Sends new data to the model endpoint
+        - Reads new screen or app content
+        - Takes new kinds of actions (clicks, typing, sending)
+        - Stores new data on disk
+        - Needs a new macOS permission
+        - Calls external services or MCP tools
+        - None of these
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: privacy_considerations
+    attributes:
+      label: Privacy and safety considerations
+      description: |
+        What data would it see or store? Should any action need your approval first?
+        How should it behave when it cannot tell whether something is safe? OxEarth fails closed.
+    validations:
+      required: true
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Want to help?
+      options:
+        - label: I would like to help build or test this.
+          required: false

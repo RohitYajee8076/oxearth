@@ -1,0 +1,899 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>OxEarth · Talk to your Mac. Keep working.</title>
+  <meta name="description" content="Free, open-source Mac companion. Press ⌥Space or hold Right Option, speak, and OxEarth works in the background across your apps and live Chrome or Edge tabs while your cursor stays yours." />
+  <link rel="canonical" href="https://oxearth.dev/" />
+  <meta property="og:title" content="OxEarth · Talk to your Mac. Keep working." />
+  <meta property="og:description" content="Free, open-source Mac companion. Press ⌥Space or hold Right Option, speak, and OxEarth works in the background across your apps and live Chrome or Edge tabs while your cursor stays yours." />
+  <meta property="og:url" content="https://oxearth.dev/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="https://oxearth.dev/assets/oxearth-og.png" />
+  <meta property="og:image:alt" content="OxEarth’s macOS companion preview beside the words “Talk to your Mac. Keep working.”" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="OxEarth · Talk to your Mac. Keep working." />
+  <meta name="twitter:description" content="Free, open-source Mac companion. Press ⌥Space or hold Right Option, speak, and OxEarth works in the background across your apps and live Chrome or Edge tabs while your cursor stays yours." />
+  <meta name="twitter:image" content="https://oxearth.dev/assets/oxearth-og.png" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <script>document.documentElement.classList.add("has-js");try{var t=localStorage.getItem("oxearth-theme");if(t==="dusk"||t==="light")document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+  <link rel="preconnect" href="https://api.fontshare.com" />
+  <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@400,500,700,800&amp;display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;family=Plus+Jakarta+Sans:wght@500;700;800&amp;display=swap" />
+  <link rel="stylesheet" href="styles.css" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"OxEarth","applicationCategory":"UtilitiesApplication","operatingSystem":"macOS 14+","softwareVersion":"0.3.0","license":"https://opensource.org/licenses/MIT","downloadUrl":"https://github.com/RohitYajee8076/oxearth/releases/latest/download/OxEarth-0.3.0-arm64.dmg","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Free, open-source Mac companion that works in the background across your apps and live Chrome or Edge tabs while you stay in control."}</script>
+</head>
+<body>
+  <svg class="svg-defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="oxg" x1="14" y1="12" x2="50" y2="52" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1FA377"/><stop offset="0.48" stop-color="#16805B"/><stop offset="1" stop-color="#2864AA"/></linearGradient>
+      <linearGradient id="oxr" x1="5" y1="32" x2="59" y2="32" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#E8C46A"/><stop offset="0.55" stop-color="#C99A38"/><stop offset="1" stop-color="#9C7220"/></linearGradient>
+      <linearGradient id="ffg" x1="10" y1="6" x2="56" y2="62" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ff9a6a"/><stop offset="0.55" stop-color="#ff6a35"/><stop offset="1" stop-color="#e8532b"/></linearGradient>
+    </defs>
+  </svg>
+
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="masthead">
+    <div class="container masthead-inner">
+      <a class="brand" href="./" aria-label="OxEarth home">
+        <svg class="brand-mark" data-brand="oxearth" viewBox="0 0 64 64" width="30" height="30" fill="none" aria-hidden="true" focusable="false">
+          <g transform="rotate(-22 32 32)"><path d="M5 32A27 9 0 0 1 59 32" stroke="url(#oxr)" stroke-width="2" stroke-linecap="round" opacity="0.5"/></g>
+          <circle cx="32" cy="32" r="19" fill="url(#oxg)"/>
+          <path d="M32 13c-7.5 5.5-7.5 32.5 0 38M32 13c7.5 5.5 7.5 32.5 0 38M13.5 32h37" stroke="#fff" stroke-opacity="0.32" stroke-width="1.2" stroke-linecap="round"/>
+          <g transform="rotate(-22 32 32)"><path d="M59 32A27 9 0 0 1 5 32" stroke="url(#oxr)" stroke-width="2.6" stroke-linecap="round"/><circle cx="55.6" cy="28.4" r="2.8" fill="#F6E3A6" stroke="#B8862B" stroke-width="1.2"/></g>
+        </svg>
+        <span class="brand-wordmark">OxEarth</span>
+      </a>
+
+      <nav class="nav-primary" aria-label="Primary">
+        <a href="#workflow">Workflow</a>
+        <a href="#companion">The orb</a>
+        <a href="#demo">Demo</a>
+        <a href="#features">Features</a>
+        <a href="#compare">Compare</a>
+        <a href="trust/">Privacy</a>
+      </nav>
+
+      <div class="masthead-actions">
+        <a class="icon-link" href="https://github.com/RohitYajee8076/oxearth" target="_blank" rel="noopener noreferrer" aria-label="OxEarth on GitHub">
+          <svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+        </a>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle Dusk theme" aria-pressed="false">
+          <span class="theme-swatch" aria-hidden="true"></span>
+          <span class="theme-label" data-theme-label>Dusk</span>
+        </button>
+        <a class="btn btn-primary btn-dl btn-dl-nav" data-primary-cta data-dmg href="https://github.com/RohitYajee8076/oxearth/releases/latest/download/OxEarth-0.3.0-arm64.dmg" rel="noopener noreferrer">
+          <svg class="apple-mark" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>
+          <span class="dl-copy">
+            <span class="dl-label">Download<span class="dl-rest"> for Mac (.dmg)</span></span>
+            <span class="dl-sub">Apple Silicon · macOS 14+ · v0.3.0 · Free &amp; MIT</span>
+          </span>
+        </a>
+        <button id="mobile-nav-btn" class="mobile-nav-btn" type="button" aria-expanded="false" aria-controls="mobile-nav-drawer">Menu</button>
+      </div>
+    </div>
+
+    <div id="mobile-nav-drawer" class="mobile-drawer" hidden>
+      <nav class="container" aria-label="Mobile navigation">
+        <ul class="mobile-drawer-list">
+          <li><a href="#workflow">Workflow</a></li>
+          <li><a href="#companion">The orb</a></li>
+          <li><a href="#demo">Demo</a></li>
+          <li><a href="#features">Features</a></li>
+          <li><a href="#compare">Compare</a></li>
+          <li><a href="trust/">Privacy</a></li>
+          <li><a href="benchmarks/">Speed &amp; timing</a></li>
+          <li><a href="https://github.com/RohitYajee8076/oxearth" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="hero" id="top">
+      <div class="hero-meridians" aria-hidden="true">
+        <svg viewBox="0 0 1440 900" preserveAspectRatio="xMaxYMin slice" fill="none">
+          <ellipse cx="1180" cy="330" rx="560" ry="560" stroke="currentColor" stroke-width="1"/>
+          <ellipse cx="1180" cy="330" rx="330" ry="560" stroke="currentColor" stroke-width="1"/>
+          <ellipse cx="1180" cy="330" rx="130" ry="560" stroke="currentColor" stroke-width="1"/>
+          <path d="M620 330H1740" stroke="currentColor" stroke-width="1"/>
+          <path d="M640 170Q1180 250 1720 170M640 490Q1180 410 1720 490" stroke="currentColor" stroke-width="1"/>
+        </svg>
+      </div>
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>v0.3.0 · Free &amp; open source</p>
+          <h1>Talk to your Mac. <span class="h1-soft">Keep working.</span></h1>
+          <p class="hero-lede">
+            Press <kbd class="kbd">⌥Space</kbd>, say what you need, and OxEarth does it in the background, across your apps and live Chrome or Edge tabs, while your cursor stays yours.
+          </p>
+
+          <div class="cta-row">
+            <a class="btn btn-primary btn-dl btn-dl-lg" data-primary-cta data-dmg href="https://github.com/RohitYajee8076/oxearth/releases/latest/download/OxEarth-0.3.0-arm64.dmg" rel="noopener noreferrer">
+              <svg class="apple-mark" viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>
+              <span class="dl-copy">
+                <span class="dl-label">Download<span class="dl-rest"> for Mac (.dmg)</span></span>
+                <span class="dl-sub">Apple Silicon · macOS 14+ · v0.3.0 · Free &amp; MIT</span>
+              </span>
+            </a>
+            <div class="cli-chip">
+              <div class="cli-top">
+                <span class="cli-label">Terminal</span>
+                <button class="copy-btn" type="button" aria-label="Copy install command" data-copy="curl -fsSL https://oxearth.dev/install.sh | sh">Copy</button>
+                <span class="copy-status" aria-hidden="true" hidden></span>
+              </div>
+              <code>curl -fsSL https://oxearth.dev/install.sh | sh</code>
+            </div>
+          </div>
+
+          <ul class="keys-row" aria-label="Ways to talk to OxEarth">
+            <li><kbd class="kbd">⌥Space</kbd><span>Open from any app</span></li>
+            <li><kbd class="kbd">Hold Right ⌥</kbd><span>Push-to-talk, zero cutoff</span></li>
+            <li><kbd class="kbd">“Hey Earth”</kbd><span>Hands-free wake</span></li>
+            <li><kbd class="kbd">Esc×2</kbd><span>Stop everything</span></li>
+          </ul>
+        </div>
+
+        <div class="hero-visual">
+          <div class="hero-pill" aria-hidden="true">
+            <svg class="pill-orb" width="40" height="40" viewBox="0 0 128 128" fill="none" focusable="false">
+              <defs>
+                <radialGradient id="og-hero" cx="35%" cy="28%" r="72%" fx="30%" fy="24%"><stop offset="0" class="orb-stop-hi"/><stop offset="0.44" class="orb-stop-mid"/><stop offset="1" class="orb-stop-deep"/></radialGradient>
+                <linearGradient id="or-hero" x1="8" y1="64" x2="120" y2="64" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F3D98C"/><stop offset="0.5" stop-color="#C99A38"/><stop offset="1" stop-color="#8E6A1C"/></linearGradient>
+              </defs>
+              <g transform="rotate(-22 64 64)"><path d="M10 64A54 17 0 0 1 118 64" stroke="url(#or-hero)" stroke-width="2.6" stroke-linecap="round" opacity="0.55"/></g>
+              <circle cx="64" cy="64" r="37" fill="url(#og-hero)"/>
+              <ellipse cx="50" cy="43" rx="17" ry="10" transform="rotate(-28 50 43)" fill="#fff" opacity="0.42"/>
+              <circle cx="64" cy="64" r="36.2" class="orb-glass-rim" stroke-width="1.2"/>
+              <g transform="rotate(-22 64 64)"><path d="M118 64A54 17 0 0 1 10 64" stroke="url(#or-hero)" stroke-width="3.2" stroke-linecap="round"/><circle cx="111.5" cy="58" r="4.4" fill="#FFF4CC" stroke="#B97E18" stroke-width="1.4"/></g>
+            </svg>
+            <kbd class="kbd">⌥Space</kbd>
+            <span class="pill-phrase">Check SF weather in my Work profile</span>
+          </div>
+
+          <figure class="hero-shots">
+            <div class="hero-device">
+              <img
+                class="hero-popover-shot"
+                src="assets/oxearth-popover-light.png"
+                data-light-src="assets/oxearth-popover-light.png"
+                data-dark-src="assets/oxearth-popover-dark.png"
+                alt="OxEarth’s native macOS menu-bar popover showing a finished Work Chrome weather check, an active Calendar-to-Notes task, and a quiet Final Cut export watch."
+                width="744" height="1225" decoding="async" fetchpriority="high" />
+            </div>
+            <div class="hero-confirm">
+              <img
+                class="hero-confirm-shot"
+                src="assets/oxearth-confirm-light.png"
+                data-light-src="assets/oxearth-confirm-light.png"
+                data-dark-src="assets/oxearth-confirm-dark.png"
+                alt="OxEarth’s native approval pill asking permission before sending a drafted message in Mail."
+                width="848" height="388" decoding="async" />
+            </div>
+            <figcaption>Real SwiftUI renders · sample data</figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <div class="container">
+        <ul class="proof-strip" aria-label="At a glance">
+          <li><strong>Free &amp; MIT</strong><span>Every line open on GitHub</span></li>
+          <li><strong>Apple Silicon</strong><span>macOS 14 or later</span></li>
+          <li><strong>Any model</strong><span>Cloud, or fully local</span></li>
+          <li><strong>No relay server</strong><span>Your Mac talks to your model</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 01–05 Workflow -->
+    <section class="section" id="workflow">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">01 — Workflow</p>
+          <h2>Five steps from words to done.</h2>
+          <p class="section-lede">No windows to arrange and no cursor to surrender. Say it, then get on with your day.</p>
+        </div>
+
+        <ol class="flow-list">
+          <li class="flow-row" data-step="01">
+            <span class="flow-num" aria-hidden="true">01</span>
+            <h3>Speak or press <kbd class="kbd">⌥Space</kbd></h3>
+            <p>Open the command pill from any app, or hold Right Option and talk. Nothing is cut off mid-sentence; release to send. Prefer hands-free? Say “Hey Earth.” Typing works too.</p>
+            <ul class="chip-list" aria-label="Ways to start">
+              <li>⌥Space</li><li>Hold Right ⌥</li><li>“Hey Earth”</li>
+            </ul>
+          </li>
+          <li class="flow-row" data-step="02">
+            <span class="flow-num" aria-hidden="true">02</span>
+            <h3>See &amp; plan live</h3>
+            <p>OxEarth keeps a fresh, privacy-masked view of your screen and reads live Chrome or Edge tabs directly, so it plans from what is really there and checks every result before the next step.</p>
+            <ul class="chip-list" aria-label="What it reads">
+              <li>Live screen</li><li>Chrome tabs</li><li>Edge tabs</li>
+            </ul>
+          </li>
+          <li class="flow-row" data-step="03">
+            <span class="flow-num" aria-hidden="true">03</span>
+            <h3>Act without stealing your cursor</h3>
+            <p>Background mode works inside the target app through macOS accessibility. You keep typing and pointing while OxEarth works. Your cursor never jumps.</p>
+            <ul class="chip-list" aria-label="How it acts">
+              <li>Cursor-free</li><li>Any Mac app</li>
+            </ul>
+          </li>
+          <li class="flow-row" data-step="04">
+            <span class="flow-num" aria-hidden="true">04</span>
+            <h3>Approve sensitive moments</h3>
+            <p>Sending, buying, deleting, and terminal commands wait for your explicit OK. Password fields are blacked out at the pixel level before any frame leaves your Mac. Esc×2 stops everything.</p>
+            <ul class="chip-list" aria-label="Safeguards">
+              <li>Approval pill</li><li>Password blackout</li><li>Esc×2</li>
+            </ul>
+          </li>
+          <li class="flow-row" data-step="05">
+            <span class="flow-num" aria-hidden="true">05</span>
+            <h3>Run parallel tasks &amp; watches</h3>
+            <p>Start several tasks at once, each in its own orbit. Ask OxEarth to watch a build, an export, or a page: checks stay local and spend zero tokens until something changes. Add MCP tools for more reach.</p>
+            <ul class="chip-list" aria-label="Scale it up">
+              <li>Parallel orbits</li><li>Zero-token watches</li><li>MCP tools</li>
+            </ul>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Obsidian: 7-state Meridian Orb chamber -->
+    <section class="section band-obsidian" id="companion">
+      <div class="obsidian-grid" aria-hidden="true">
+        <svg viewBox="0 0 1440 800" preserveAspectRatio="xMidYMid slice" fill="none">
+          <ellipse cx="420" cy="400" rx="380" ry="380" stroke="currentColor" stroke-width="1"/>
+          <ellipse cx="420" cy="400" rx="220" ry="380" stroke="currentColor" stroke-width="1"/>
+          <ellipse cx="420" cy="400" rx="80" ry="380" stroke="currentColor" stroke-width="1"/>
+          <path d="M40 400H800M70 250Q420 310 770 250M70 550Q420 490 770 550" stroke="currentColor" stroke-width="1"/>
+        </svg>
+      </div>
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">02 — The Meridian Orb</p>
+          <h2>Seven states. One glance.</h2>
+          <p class="section-lede">The orb rests at the edge of your screen and changes color and motion, so you always know what OxEarth is doing. Try each state.</p>
+        </div>
+
+        <div class="orb-exhibit">
+          <div class="orb-dial-well">
+            <div class="orb-anim-host" id="orb-playground-host" data-state="working">
+              <div class="orb-ambient-aura" aria-hidden="true"></div>
+              <div class="orb-pulse-ring" aria-hidden="true"></div>
+              <div class="orb-pulse-ring-outer" aria-hidden="true"></div>
+              <div class="orb-contact-shadow" aria-hidden="true"></div>
+              <svg class="orb-live-svg" width="176" height="176" viewBox="0 0 128 128" fill="none" aria-hidden="true" focusable="false">
+                <defs>
+                  <radialGradient id="og-pg" cx="35%" cy="28%" r="72%" fx="30%" fy="24%"><stop offset="0" class="orb-stop-hi"/><stop offset="0.44" class="orb-stop-mid"/><stop offset="1" class="orb-stop-deep"/></radialGradient>
+                  <linearGradient id="or-pg" x1="8" y1="64" x2="120" y2="64" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F3D98C"/><stop offset="0.45" stop-color="#C99A38"/><stop offset="0.8" stop-color="#8E6A1C"/><stop offset="1" stop-color="#EBCB78"/></linearGradient>
+                  <clipPath id="oc-pg"><circle cx="64" cy="64" r="37"/></clipPath>
+                </defs>
+                <g class="orb-ring-group" transform="rotate(-22 64 64)"><path d="M10 64A54 17 0 0 1 118 64" stroke="url(#or-pg)" stroke-width="2.2" stroke-linecap="round" opacity="0.55"/></g>
+                <circle cx="64" cy="64" r="37" fill="url(#og-pg)"/>
+                <g clip-path="url(#oc-pg)" opacity="0.24">
+                  <ellipse cx="64" cy="64" rx="15" ry="37" stroke="#fff" stroke-width="0.9"/>
+                  <ellipse cx="64" cy="64" rx="28" ry="37" stroke="#fff" stroke-width="0.7"/>
+                  <path d="M24 53Q64 63 104 53M24 75Q64 85 104 75" stroke="#fff" stroke-width="0.75"/>
+                </g>
+                <ellipse cx="50" cy="43" rx="17" ry="10" transform="rotate(-28 50 43)" fill="#fff" opacity="0.4"/>
+                <circle cx="64" cy="64" r="36.2" class="orb-glass-rim" stroke-width="1.2"/>
+                <g class="orb-ring-group" transform="rotate(-22 64 64)"><path d="M118 64A54 17 0 0 1 10 64" stroke="url(#or-pg)" stroke-width="3" stroke-linecap="round"/><circle cx="111.5" cy="58" r="4.3" fill="#FFF4CC" stroke="#B97E18" stroke-width="1.4"/></g>
+              </svg>
+              <span class="orb-check-badge" aria-hidden="true">✓</span>
+            </div>
+            <span class="orb-state-badge" id="orb-state-badge">04 · Working</span>
+          </div>
+
+          <div class="orb-detail-pane">
+            <div class="bezel-tabs" role="tablist" aria-label="Seven Meridian Orb states">
+              <button id="tab-orb-idle" class="bezel-tab" role="tab" type="button" data-orb-state="idle" aria-controls="orb-state-panel" aria-selected="false" tabindex="-1">Idle</button>
+              <button id="tab-orb-listening" class="bezel-tab" role="tab" type="button" data-orb-state="listening" aria-controls="orb-state-panel" aria-selected="false" tabindex="-1">Listening</button>
+              <button id="tab-orb-thinking" class="bezel-tab" role="tab" type="button" data-orb-state="thinking" aria-controls="orb-state-panel" aria-selected="false" tabindex="-1">Thinking</button>
+              <button id="tab-orb-working" class="bezel-tab" role="tab" type="button" data-orb-state="working" aria-controls="orb-state-panel" aria-selected="true" tabindex="0">Working</button>
+              <button id="tab-orb-confirm" class="bezel-tab" role="tab" type="button" data-orb-state="confirm" aria-controls="orb-state-panel" aria-selected="false" tabindex="-1">Confirm</button>
+              <button id="tab-orb-error" class="bezel-tab" role="tab" type="button" data-orb-state="error" aria-controls="orb-state-panel" aria-selected="false" tabindex="-1">Error</button>
+              <button id="tab-orb-done" class="bezel-tab" role="tab" type="button" data-orb-state="done" aria-controls="orb-state-panel" aria-selected="false" tabindex="-1">Done</button>
+            </div>
+
+            <div class="orb-readout-block" id="orb-state-panel" role="tabpanel" aria-labelledby="tab-orb-working" tabindex="0" aria-live="polite">
+              <h3 class="orb-spec-title" id="orb-spec-title">Working beside you.</h3>
+              <p class="orb-spec-desc" id="orb-spec-desc">Glides across the task as each step completes and checks the result before moving on. Your cursor never moves.</p>
+              <dl class="orb-cue-ledger">
+                <div class="orb-cue-item">
+                  <dt>What you can do</dt>
+                  <dd id="orb-spec-cue">Keep using your Mac. Esc×2 stops everything.</dd>
+                </div>
+                <div class="orb-cue-item">
+                  <dt>What you see</dt>
+                  <dd id="orb-spec-visual">A dotted gold orbit with a smooth glide.</dd>
+                </div>
+              </dl>
+            </div>
+
+            <p class="orb-footnote">The Mac app adds a quiet Paused state when you hit Esc×2 or focus a password field.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive macOS desktop: Parallel Orbit demo -->
+    <section class="section section-tint" id="demo">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">03 — Parallel Orbit demo</p>
+          <h2>Two tasks. One cursor. Yours.</h2>
+          <p class="section-lede">Pick a moment to watch OxEarth send an orbit to each window while your cursor stays exactly where you left it. Sample data, not a live recording.</p>
+        </div>
+
+        <div class="stage-shell">
+          <div class="scenario-tabs" role="tablist" aria-label="Parallel Orbit scenarios">
+            <button id="tab-scenario-parallel" class="scenario-tab" role="tab" type="button" data-scenario="parallel" aria-controls="stage-arena" aria-selected="true" tabindex="0">
+              <span class="scenario-tab-num">01</span><span class="scenario-tab-title">Parallel tasks</span>
+            </button>
+            <button id="tab-scenario-tabs" class="scenario-tab" role="tab" type="button" data-scenario="tabs" aria-controls="stage-arena" aria-selected="false" tabindex="-1">
+              <span class="scenario-tab-num">02</span><span class="scenario-tab-title">Live Chrome tab</span>
+            </button>
+            <button id="tab-scenario-watch" class="scenario-tab" role="tab" type="button" data-scenario="watch" aria-controls="stage-arena" aria-selected="false" tabindex="-1">
+              <span class="scenario-tab-num">03</span><span class="scenario-tab-title">Zero-token watch</span>
+            </button>
+            <button id="tab-scenario-guide" class="scenario-tab" role="tab" type="button" data-scenario="guide" aria-controls="stage-arena" aria-selected="false" tabindex="-1">
+              <span class="scenario-tab-num">04</span><span class="scenario-tab-title">Guide mode</span>
+            </button>
+          </div>
+
+          <div class="stage-arena" id="stage-arena" role="tabpanel" aria-labelledby="tab-scenario-parallel">
+            <div class="desk">
+              <div class="desk-menubar" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" focusable="false"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>
+                <b>OxEarth</b><span>File</span><span>Edit</span><span>View</span>
+                <i class="desk-menubar-gap"></i>
+                <span class="menubar-orb"></span><span>Thu 9:41</span>
+              </div>
+
+              <div class="desk-screen">
+                <div class="win win-a" id="win-a">
+                  <div class="win-bar">
+                    <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <span class="win-title" id="ws-title">Google Chrome · Work profile</span>
+                    <span class="win-ctx" id="ws-context">Orbit A</span>
+                  </div>
+                  <div class="win-body">
+                    <div class="win-heading" id="ws-doc-heading">San Francisco · 64°F, mostly sunny</div>
+                    <ul class="win-lines" id="ws-lines">
+                      <li><span>High 67° · Low 55°</span><em>Verified</em></li>
+                      <li><span>Light evening breeze, low chance of rain</span><em>Verified</em></li>
+                    </ul>
+                    <span class="orb-dock" id="orb-dock-a" aria-hidden="true"></span>
+                  </div>
+                </div>
+
+                <div class="win win-b" id="win-b">
+                  <div class="win-bar">
+                    <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <span class="win-title" id="ws-title-b">Notes · Today</span>
+                    <span class="win-ctx" id="ws-context-b">Orbit B</span>
+                  </div>
+                  <div class="win-body">
+                    <div class="win-heading" id="ws-doc-heading-b">Thursday · 3 meetings</div>
+                    <ul class="win-lines" id="ws-lines-b">
+                      <li><span>10:00 Design critique</span><em>Added</em></li>
+                      <li><span>13:30 Readiness sync</span><em>Added</em></li>
+                      <li><span>16:00 Studio review</span><em>Writing…</em></li>
+                    </ul>
+                    <span class="orb-dock" id="orb-dock-b" aria-hidden="true"></span>
+                  </div>
+                </div>
+
+                <div class="desk-cursor" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="22" height="22" focusable="false"><path d="M4 2.5 20 11l-7.1 1.9L9.6 20z" fill="#0B0C0E" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>
+                  <span>Your cursor · untouched</span>
+                </div>
+              </div>
+
+              <div class="stage-prompt-bar" id="stage-prompt-bar">
+                <kbd class="kbd">⌥Space</kbd>
+                <p class="stage-prompt-text" id="stage-prompt-text">“Check San Francisco weather in my Work Chrome profile, and put today’s agenda in Notes.”</p>
+                <span class="stage-status-text" id="stage-status-text">2 orbits · Running</span>
+              </div>
+            </div>
+
+            <aside class="step-ledger" aria-label="Task activity ledger">
+              <div class="ledger-head">
+                <strong>Activity</strong>
+                <span class="mono-note" id="ledger-state">2 orbits running</span>
+              </div>
+              <div class="ledger-lane">
+                <span class="lane-tag"><i class="lane-dot" aria-hidden="true"></i><span id="lane-a-name">Orbit A · Chrome</span></span>
+                <ol class="ledger-steps" id="ledger-steps-a">
+                  <li class="ledger-step is-done"><span class="ledger-step-idx">01</span><span>Switched to the Work profile</span></li>
+                  <li class="ledger-step is-done"><span class="ledger-step-idx">02</span><span>Read today’s forecast from the live tab</span></li>
+                </ol>
+              </div>
+              <div class="ledger-lane is-b">
+                <span class="lane-tag"><i class="lane-dot" aria-hidden="true"></i><span id="lane-b-name">Orbit B · Notes</span></span>
+                <ol class="ledger-steps" id="ledger-steps-b">
+                  <li class="ledger-step is-done"><span class="ledger-step-idx">01</span><span>Opened today’s note</span></li>
+                  <li class="ledger-step is-active" aria-current="step"><span class="ledger-step-idx">02</span><span>Writing the agenda</span></li>
+                </ol>
+              </div>
+              <div class="ledger-foot">
+                <p class="ledger-foot-note" id="ledger-foot-note">OxEarth pauses for your approval before sending, buying, or deleting anything.</p>
+                <button type="button" id="btn-trigger-confirm" class="btn btn-outline">Preview approval pause</button>
+                <span class="ledger-feedback" id="ledger-feedback" aria-live="polite"></span>
+              </div>
+            </aside>
+
+            <svg id="flight-svg" class="flight-svg" viewBox="0 0 800 400" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+              <path id="flight-path" d="M 120 330 Q 160 200 260 120" stroke="var(--gold)" stroke-opacity="0" stroke-width="1.6" stroke-dasharray="4 6" stroke-linecap="round" fill="none"/>
+              <path id="flight-trail" d="M 120 330 Q 160 200 260 120" stroke="var(--emerald)" stroke-opacity="0" stroke-width="2" stroke-linecap="round" fill="none"/>
+              <path id="flight-path-b" d="M 160 330 Q 360 260 520 130" stroke="var(--gold)" stroke-opacity="0" stroke-width="1.6" stroke-dasharray="4 6" stroke-linecap="round" fill="none"/>
+              <path id="flight-trail-b" d="M 160 330 Q 360 260 520 130" stroke="var(--sapphire)" stroke-opacity="0" stroke-width="2" stroke-linecap="round" fill="none"/>
+            </svg>
+
+            <div class="stage-orb-actor" id="stage-orb-actor" aria-hidden="true">
+              <svg width="40" height="40" viewBox="0 0 128 128" fill="none" focusable="false">
+                <defs>
+                  <radialGradient id="og-sa" cx="35%" cy="28%" r="72%" fx="30%" fy="24%"><stop offset="0" stop-color="#9CF5DC"/><stop offset="0.44" stop-color="#0D9F78"/><stop offset="1" stop-color="#0C313A"/></radialGradient>
+                  <linearGradient id="or-sa" x1="8" y1="64" x2="120" y2="64" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F3D98C"/><stop offset="0.5" stop-color="#C99A38"/><stop offset="1" stop-color="#8E6A1C"/></linearGradient>
+                </defs>
+                <g transform="rotate(-22 64 64)"><path d="M10 64A54 17 0 0 1 118 64" stroke="url(#or-sa)" stroke-width="2.6" stroke-linecap="round" opacity="0.55"/></g>
+                <circle cx="64" cy="64" r="37" fill="url(#og-sa)"/>
+                <ellipse cx="50" cy="43" rx="17" ry="10" transform="rotate(-28 50 43)" fill="#fff" opacity="0.42"/>
+                <circle cx="64" cy="64" r="36.2" stroke="#9CF5DC" stroke-opacity="0.48" stroke-width="1.2"/>
+                <g transform="rotate(-22 64 64)"><path d="M118 64A54 17 0 0 1 10 64" stroke="url(#or-sa)" stroke-width="3.2" stroke-linecap="round"/><circle cx="111.5" cy="58" r="4.4" fill="#FFF4CC" stroke="#B97E18" stroke-width="1.4"/></g>
+              </svg>
+            </div>
+            <div class="stage-orb-actor is-b" id="stage-orb-actor-b" aria-hidden="true">
+              <svg width="40" height="40" viewBox="0 0 128 128" fill="none" focusable="false">
+                <defs>
+                  <radialGradient id="og-sb" cx="35%" cy="28%" r="72%" fx="30%" fy="24%"><stop offset="0" stop-color="#9ED8FF"/><stop offset="0.44" stop-color="#2864AA"/><stop offset="1" stop-color="#0B1F33"/></radialGradient>
+                  <linearGradient id="or-sb" x1="8" y1="64" x2="120" y2="64" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F3D98C"/><stop offset="0.5" stop-color="#C99A38"/><stop offset="1" stop-color="#8E6A1C"/></linearGradient>
+                </defs>
+                <g transform="rotate(-22 64 64)"><path d="M10 64A54 17 0 0 1 118 64" stroke="url(#or-sb)" stroke-width="2.6" stroke-linecap="round" opacity="0.55"/></g>
+                <circle cx="64" cy="64" r="37" fill="url(#og-sb)"/>
+                <ellipse cx="50" cy="43" rx="17" ry="10" transform="rotate(-28 50 43)" fill="#fff" opacity="0.42"/>
+                <circle cx="64" cy="64" r="36.2" stroke="#9ED8FF" stroke-opacity="0.48" stroke-width="1.2"/>
+                <g transform="rotate(-22 64 64)"><path d="M118 64A54 17 0 0 1 10 64" stroke="url(#or-sb)" stroke-width="3.2" stroke-linecap="round"/><circle cx="111.5" cy="58" r="4.4" fill="#FFF4CC" stroke="#B97E18" stroke-width="1.4"/></g>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-desc">
+        <div class="confirm-dialog-inner">
+          <div class="confirm-dialog-head">
+            <svg width="44" height="44" viewBox="0 0 128 128" fill="none" aria-hidden="true" focusable="false">
+              <defs>
+                <radialGradient id="og-cf" cx="35%" cy="28%" r="72%" fx="30%" fy="24%"><stop offset="0" stop-color="#FFE099"/><stop offset="0.46" stop-color="#CC8410"/><stop offset="1" stop-color="#4A2B04"/></radialGradient>
+                <linearGradient id="or-cf" x1="8" y1="64" x2="120" y2="64" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F3D98C"/><stop offset="0.5" stop-color="#C99A38"/><stop offset="1" stop-color="#8E6A1C"/></linearGradient>
+              </defs>
+              <g transform="rotate(-22 64 64)"><path d="M10 64A54 17 0 0 1 118 64" stroke="url(#or-cf)" stroke-width="2.6" stroke-linecap="round" opacity="0.55"/></g>
+              <circle cx="64" cy="64" r="37" fill="url(#og-cf)"/>
+              <ellipse cx="50" cy="43" rx="17" ry="10" transform="rotate(-28 50 43)" fill="#fff" opacity="0.42"/>
+              <g transform="rotate(-22 64 64)"><path d="M118 64A54 17 0 0 1 10 64" stroke="url(#or-cf)" stroke-width="3.2" stroke-linecap="round"/><circle cx="111.5" cy="58" r="4.4" fill="#FFF4CC" stroke="#B97E18" stroke-width="1.4"/></g>
+            </svg>
+            <div>
+              <h3 id="confirm-dialog-title" class="confirm-dialog-title">Send today’s agenda note?</h3>
+              <div class="confirm-dialog-sub">Approval pause</div>
+            </div>
+          </div>
+          <p id="confirm-dialog-desc" class="confirm-dialog-desc">OxEarth pauses before sending, buying, deleting, or running terminal commands.</p>
+          <div class="confirm-preview-box">
+            <strong id="confirm-preview-title">Mail · Draft to Design Team</strong>
+            <small id="confirm-preview-sub">Subject: Thursday agenda</small>
+          </div>
+          <div class="confirm-dialog-foot">
+            <span id="confirm-guard-note" class="confirm-guard-note" aria-live="polite">Pausing briefly before Allow Now unlocks…</span>
+            <div class="confirm-dialog-actions">
+              <button type="button" id="btn-confirm-cancel" class="btn btn-outline">Cancel</button>
+              <button type="button" id="btn-confirm-allow" class="btn btn-primary btn-ink" disabled>Allow Now</button>
+            </div>
+          </div>
+        </div>
+      </dialog>
+    </section>
+
+    <!-- Real native screenshots -->
+    <section class="section" id="native">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">04 — Native, not a mockup</p>
+          <h2>A real Mac app, rendered from the real code.</h2>
+          <p class="section-lede">These are captures from the compiled SwiftUI app with sample data, in Light and Dusk.</p>
+        </div>
+
+        <div class="shots-grid">
+          <figure class="shot shot-popover">
+            <div class="shot-frame">
+              <img
+                class="shot-img"
+                src="assets/oxearth-popover-light.png"
+                data-light-src="assets/oxearth-popover-light.png"
+                data-dark-src="assets/oxearth-popover-dark.png"
+                alt="Menu-bar popover with a task finished, a task running, and a quiet screen watch, each with a Stop control."
+                width="744" height="1225" loading="lazy" decoding="async" />
+            </div>
+            <figcaption><span class="mono-note">01</span> Menu-bar popover. Tasks, watches, one-click Stop.</figcaption>
+          </figure>
+
+          <figure class="shot shot-onboarding">
+            <div class="shot-frame">
+              <img
+                class="shot-img"
+                src="assets/oxearth-onboarding-light.png"
+                data-light-src="assets/oxearth-onboarding-light.png"
+                data-dark-src="assets/oxearth-onboarding-dark.png"
+                alt="Guided setup screen listing the Accessibility, Screen Recording, and optional Microphone permissions."
+                width="1360" height="1040" loading="lazy" decoding="async" />
+            </div>
+            <figcaption><span class="mono-note">02</span> Guided setup. Three permissions, each explained before you grant it.</figcaption>
+          </figure>
+
+          <figure class="shot shot-confirm">
+            <div class="shot-frame">
+              <img
+                class="shot-img"
+                src="assets/oxearth-confirm-light.png"
+                data-light-src="assets/oxearth-confirm-light.png"
+                data-dark-src="assets/oxearth-confirm-dark.png"
+                alt="Approval pill asking permission before sending a drafted Q4 Summary message in Mail."
+                width="848" height="388" loading="lazy" decoding="async" />
+            </div>
+            <figcaption><span class="mono-note">03</span> Approval pill. Single-use, with a brief pause so a stray click can’t approve.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- v0.3.0 highlights -->
+    <section class="section section-tint" id="features">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">05 — Shipped in v0.3.0</p>
+          <h2>Everything you can do today.</h2>
+          <p class="section-lede">Twelve things that work in the download you can grab right now. Nothing here is a roadmap.</p>
+        </div>
+
+        <ul class="feature-grid">
+          <li class="feature is-reach">
+            <span class="feature-kicker">Reach it</span>
+            <h3><kbd class="kbd">⌥Space</kbd> from anywhere</h3>
+            <p>Open the command pill from any app with Option + Space. Rebind it in Settings if you like.</p>
+          </li>
+          <li class="feature is-reach">
+            <span class="feature-kicker">Reach it</span>
+            <h3>Hold Right Option to talk</h3>
+            <p>Push-to-talk with zero cutoff. Speak as long as you need and release to send. No silence timer chops your sentence.</p>
+          </li>
+          <li class="feature is-reach">
+            <span class="feature-kicker">Reach it</span>
+            <h3>“Hey Earth” hands-free</h3>
+            <p>Say the wake phrase and keep talking. Wake detection runs on your Mac, not on a server.</p>
+          </li>
+          <li class="feature is-reach">
+            <span class="feature-kicker">Reach it</span>
+            <h3><kbd class="kbd">Esc×2</kbd> and “quit”</h3>
+            <p>Tap Escape twice to stop every task at once. Say “quit” to exit the app entirely.</p>
+          </li>
+
+          <li class="feature is-work">
+            <span class="feature-kicker">Work beside you</span>
+            <h3>True cursor-free Background mode</h3>
+            <p>OxEarth acts inside other apps through accessibility, so your pointer and typing stay yours.</p>
+          </li>
+          <li class="feature is-work">
+            <span class="feature-kicker">Work beside you</span>
+            <h3>Live Chrome &amp; Edge tab control</h3>
+            <p>Reads and drives real tabs in your signed-in profiles at the page level, not by guessing from pixels.</p>
+          </li>
+          <li class="feature is-work">
+            <span class="feature-kicker">Work beside you</span>
+            <h3>Parallel tasks</h3>
+            <p>Run several orbits at once: research in Chrome while Notes gets your agenda, each tracked on its own lane.</p>
+          </li>
+          <li class="feature is-work">
+            <span class="feature-kicker">Work beside you</span>
+            <h3>Zero-token screen watches</h3>
+            <p>Local change detection waits quietly and calls your model only when something really changes.</p>
+          </li>
+          <li class="feature is-work">
+            <span class="feature-kicker">Work beside you</span>
+            <h3>MCP tools</h3>
+            <p>Connect MCP servers and use their tools inside the same task loop, under the same approvals.</p>
+          </li>
+
+          <li class="feature is-trust">
+            <span class="feature-kicker">Safe &amp; yours</span>
+            <h3>Pixel-level password blackout</h3>
+            <p>Password fields are blacked out inside the frame itself, checked before every capture. If it can’t verify, the image is withheld.</p>
+          </li>
+          <li class="feature is-trust">
+            <span class="feature-kicker">Safe &amp; yours</span>
+            <h3>Interactive Guide mode</h3>
+            <p>Step-by-step help that points, explains, and waits for you at every step. In Guide mode it never clicks for you.</p>
+          </li>
+          <li class="feature is-trust">
+            <span class="feature-kicker">Safe &amp; yours</span>
+            <h3>Bring any model</h3>
+            <p>Keys stay in your Keychain. Use hosted models or keep everything on your Mac with local models and offline speech.</p>
+            <ul class="chip-list" aria-label="Supported models">
+              <li>Gemini</li><li>OpenAI</li><li>Claude</li><li>DeepSeek</li><li>Ollama / local</li><li>Local offline speech</li>
+            </ul>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Honest comparison -->
+    <section class="section" id="compare">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">06 — Compare · December 2026</p>
+          <h2>Honest about what each one does best.</h2>
+          <p class="section-lede">Checked against each project’s public docs. Where Freefall matches or beats OxEarth, the table says so.</p>
+        </div>
+
+        <div class="brand-cards">
+          <article class="brand-card is-primary">
+            <svg class="brand-mark" data-brand="oxearth" viewBox="0 0 64 64" width="44" height="44" fill="none" aria-hidden="true" focusable="false">
+              <g transform="rotate(-22 32 32)"><path d="M5 32A27 9 0 0 1 59 32" stroke="url(#oxr)" stroke-width="2" stroke-linecap="round" opacity="0.5"/></g>
+              <circle cx="32" cy="32" r="19" fill="url(#oxg)"/>
+              <path d="M32 13c-7.5 5.5-7.5 32.5 0 38M32 13c7.5 5.5 7.5 32.5 0 38M13.5 32h37" stroke="#fff" stroke-opacity="0.32" stroke-width="1.2" stroke-linecap="round"/>
+              <g transform="rotate(-22 32 32)"><path d="M59 32A27 9 0 0 1 5 32" stroke="url(#oxr)" stroke-width="2.6" stroke-linecap="round"/><circle cx="55.6" cy="28.4" r="2.8" fill="#F6E3A6" stroke="#B8862B" stroke-width="1.2"/></g>
+            </svg>
+            <h3>OxEarth</h3>
+            <p>Open-source Mac companion built for parallel, background work.</p>
+          </article>
+          <article class="brand-card">
+            <svg class="brand-mark" data-brand="freefall" viewBox="0 0 64 64" width="44" height="44" aria-hidden="true" focusable="false">
+              <path d="M6 4 L44 15 C55 18 62 28 62 38 C62 52 51 62 38 62 C27 62 18 55 15 45 Z" fill="url(#ffg)"/>
+              <ellipse cx="41" cy="29" rx="9" ry="4.6" transform="rotate(-28 41 29)" fill="#fff" fill-opacity="0.38"/>
+            </svg>
+            <h3>Freefall</h3>
+            <p>Mature open-source voice agent with a wide model list.</p>
+          </article>
+          <article class="brand-card">
+            <svg class="brand-mark" data-brand="openai" viewBox="0 0 24 24" width="44" height="44" fill="currentColor" aria-hidden="true" focusable="false">
+              <path d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/>
+            </svg>
+            <h3>OpenAI Skydive</h3>
+            <p>Computer-use mode built into the ChatGPT Mac app.</p>
+          </article>
+        </div>
+
+        <table class="ledger-table" role="table">
+          <caption>Side-by-side comparison of OxEarth v0.3.0, Freefall, and OpenAI Skydive as of December 2026.</caption>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">Capability</th>
+              <th scope="col" role="columnheader" class="col-primary">
+                <span class="brand-lockup">
+                  <svg class="brand-mark" data-brand="oxearth" viewBox="0 0 64 64" width="26" height="26" fill="none" aria-hidden="true" focusable="false">
+                    <g transform="rotate(-22 32 32)"><path d="M5 32A27 9 0 0 1 59 32" stroke="url(#oxr)" stroke-width="2" stroke-linecap="round" opacity="0.5"/></g>
+                    <circle cx="32" cy="32" r="19" fill="url(#oxg)"/>
+                    <path d="M32 13c-7.5 5.5-7.5 32.5 0 38M32 13c7.5 5.5 7.5 32.5 0 38M13.5 32h37" stroke="#fff" stroke-opacity="0.32" stroke-width="1.2" stroke-linecap="round"/>
+                    <g transform="rotate(-22 32 32)"><path d="M59 32A27 9 0 0 1 5 32" stroke="url(#oxr)" stroke-width="2.6" stroke-linecap="round"/><circle cx="55.6" cy="28.4" r="2.8" fill="#F6E3A6" stroke="#B8862B" stroke-width="1.2"/></g>
+                  </svg>
+                  <span>OxEarth</span>
+                </span>
+              </th>
+              <th scope="col" role="columnheader">
+                <span class="brand-lockup">
+                  <svg class="brand-mark" data-brand="freefall" viewBox="0 0 64 64" width="26" height="26" aria-hidden="true" focusable="false">
+                    <path d="M6 4 L44 15 C55 18 62 28 62 38 C62 52 51 62 38 62 C27 62 18 55 15 45 Z" fill="url(#ffg)"/>
+                    <ellipse cx="41" cy="29" rx="9" ry="4.6" transform="rotate(-28 41 29)" fill="#fff" fill-opacity="0.38"/>
+                  </svg>
+                  <span>Freefall</span>
+                </span>
+              </th>
+              <th scope="col" role="columnheader">
+                <span class="brand-lockup">
+                  <svg class="brand-mark" data-brand="openai" viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true" focusable="false">
+                    <path d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/>
+                  </svg>
+                  <span>OpenAI Skydive</span>
+                </span>
+              </th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            <tr role="row">
+              <th scope="row" role="rowheader">Mac download</th>
+              <td role="cell" class="col-primary" data-label="OxEarth"><span class="tag tag-yes">Yes</span> Direct <code>.dmg</code> for Apple Silicon, plus a one-line terminal installer.</td>
+              <td role="cell" data-label="Freefall"><span class="tag tag-yes">Yes</span> <code>.dmg</code> download and a one-line installer.</td>
+              <td role="cell" data-label="OpenAI Skydive"><span class="tag tag-yes">Yes</span> Built into the ChatGPT Mac app.</td>
+            </tr>
+            <tr role="row">
+              <th scope="row" role="rowheader">License &amp; price</th>
+              <td role="cell" class="col-primary" data-label="OxEarth"><span class="tag tag-yes">Free</span> MIT open source. You pay only your model usage, or nothing with a local model.</td>
+              <td role="cell" data-label="Freefall"><span class="tag tag-yes">Free</span> MIT open source. Same model-usage terms.</td>
+              <td role="cell" data-label="OpenAI Skydive"><span class="tag tag-no">Paid</span> Closed source. Needs a ChatGPT Pro plan or Business Premium seat.</td>
+            </tr>
+            <tr role="row">
+              <th scope="row" role="rowheader">Parallel tasks</th>
+              <td role="cell" class="col-primary" data-label="OxEarth"><span class="tag tag-yes">Yes</span> Several orbits at once, each on its own lane.</td>
+              <td role="cell" data-label="Freefall"><span class="tag tag-no">No</span> One agent acts on the Mac at a time.</td>
+              <td role="cell" data-label="OpenAI Skydive"><span class="tag tag-na">Not stated</span> Not covered in OpenAI’s docs.</td>
+            </tr>
+            <tr role="row">
+              <th scope="row" role="rowheader">Cursor-free Background mode</th>
+              <td role="cell" class="col-primary" data-label="OxEarth"><span class="tag tag-yes">Yes</span> Acts inside the target app while your pointer stays put.</td>
+              <td role="cell" data-label="Freefall"><span class="tag tag-yes">Yes</span> Background mode does the same.</td>
+              <td role="cell" data-label="OpenAI Skydive"><span class="tag tag-na">Not stated</span> Not covered in OpenAI’s docs.</td>
+            </tr>
+            <tr role="row">
+              <th scope="row" role="rowheader">Live Chrome &amp; Edge tabs</th>
+              <td role="cell" class="col-primary" data-label="OxEarth"><span class="tag tag-yes">Yes</span> Page-level control of real tabs in your signed-in profiles.</td>
+              <td role="cell" data-label="Freefall"><span class="tag tag-na">Partly</span> Works through the screen and accessibility.</td>
+              <td role="cell" data-label="OpenAI Skydive"><span class="tag tag-na">Not stated</span> Not covered in OpenAI’s docs.</td>
+            </tr>
+            <tr role="row">
+              <th scope="row" role="rowheader">Zero-token screen watches</th>
+              <td role="cell" class="col-primary" data-label="OxEarth"><span class="tag tag-yes">Yes</span> Local change detection; the model wakes only on a real change.</td>
+              <td role="cell" data-label="Freefall"><span class="tag tag-na">Not listed</span> Not among its listed features.</td>
+              <td role="cell" data-label="OpenAI Skydive"><span class="tag tag-na">Not stated</span> Not covered in OpenAI’s docs.</td>
+            </tr>
+            <tr role="row">
+              <th scope="row" role="rowheader">Voice</th>
+              <td role="cell" class="col-primary" data-label="OxEarth"><span class="tag tag-yes">Yes</span> Hold Right Option, “Hey Earth” hands-free wake, local offline speech.</td>
+              <td role="cell" data-label="Freefall"><span class="tag tag-yes">Yes</span> Hold-to-talk, local speech, and a Live mode in preview.</td>
+              <td role="cell" data-label="OpenAI Skydive"><span class="tag tag-yes">Yes</span> Talk to it inside the ChatGPT app.</td>
+            </tr>
+            <tr role="row">
+              <th scope="row" role="rowheader">MCP tools</th>
+              <td role="cell" class="col-primary" data-label="OxEarth"><span class="tag tag-yes">Yes</span> Use MCP tools inside the task loop, under the same approvals.</td>
+              <td role="cell" data-label="Freefall"><span class="tag tag-na">Partly</span> Runs as an MCP server for other agents.</td>
+              <td role="cell" data-label="OpenAI Skydive"><span class="tag tag-na">Not stated</span> Not covered in OpenAI’s docs.</td>
+            </tr>
+            <tr role="row">
+              <th scope="row" role="rowheader">Guide mode</th>
+              <td role="cell" class="col-primary" data-label="OxEarth"><span class="tag tag-yes">Yes</span> Interactive, step by step; waits for you at each step.</td>
+              <td role="cell" data-label="Freefall"><span class="tag tag-yes">Yes</span> Points and draws, and never acts.</td>
+              <td role="cell" data-label="OpenAI Skydive"><span class="tag tag-na">Not stated</span> Not covered in OpenAI’s docs.</td>
+            </tr>
+            <tr role="row">
+              <th scope="row" role="rowheader">Models</th>
+              <td role="cell" class="col-primary" data-label="OxEarth"><span class="tag tag-yes">Any</span> Gemini, OpenAI, Claude, DeepSeek, Ollama, or any OpenAI-compatible endpoint.</td>
+              <td role="cell" data-label="Freefall"><span class="tag tag-yes">Any</span> Also lists LM Studio and vLLM by name.</td>
+              <td role="cell" data-label="OpenAI Skydive"><span class="tag tag-no">OpenAI only</span> OpenAI’s own model family.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <p class="table-note">Product names and marks belong to their owners and appear only to identify each product. OxEarth is not affiliated with OpenAI, Freefall, or Apple.</p>
+
+        <div class="section-foot-link">
+          <a class="link-quiet" href="vs/">Read the full comparison and when to pick each</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Privacy FAQ -->
+    <section class="section section-tint" id="privacy">
+      <div class="container privacy-faq-grid">
+        <div class="privacy-lead">
+          <p class="eyebrow">07 — Privacy &amp; questions</p>
+          <h2>Clear boundaries, plain English.</h2>
+          <p>OxEarth runs on your Mac with no relay server. You pick the model, you see every permission it asks for, and you can stop any task instantly.</p>
+          <a class="link-quiet" href="trust/">Read the privacy guide</a>
+        </div>
+
+        <div class="faq-list" id="faq">
+          <details class="faq-item">
+            <summary>What leaves my Mac?</summary>
+            <div class="faq-answer">While OxEarth is idle or quietly watching a screen, nothing leaves your Mac. When you run a task, your request and the relevant, privacy-masked screen context go directly to the model you chose. With a local model and offline speech, they stay on your Mac.</div>
+          </details>
+          <details class="faq-item">
+            <summary>How do I stop it right away?</summary>
+            <div class="faq-answer">Tap Escape twice. Every task stops at once. You can also say “quit” to exit the app.</div>
+          </details>
+          <details class="faq-item">
+            <summary>Will it send emails or buy things without asking?</summary>
+            <div class="faq-answer">No. Sending, buying, deleting, and terminal commands wait for your explicit approval. The approval is single-use and unlocks only after a brief pause.</div>
+          </details>
+          <details class="faq-item">
+            <summary>What happens when a password field is on screen?</summary>
+            <div class="faq-answer">The password field is blacked out at the pixel level before any frame is shared. If OxEarth can’t verify that a frame is safe, it withholds the image.</div>
+          </details>
+          <details class="faq-item">
+            <summary>What does it cost, and which models can I use?</summary>
+            <div class="faq-answer">OxEarth is free and MIT-licensed. You pay only what your model provider charges, or nothing with a local model. Use Gemini, OpenAI, Claude, DeepSeek, Ollama, or any OpenAI-compatible endpoint.</div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Obsidian install -->
+    <section class="section band-obsidian" id="install">
+      <div class="container">
+        <div class="install-grid">
+          <div class="install-lead">
+            <p class="eyebrow">08 — Install</p>
+            <h2>Download. Drag. Talk.</h2>
+            <p class="section-lede">A native Mac app of about 3 MB. No account, no sign-up, no relay server.</p>
+
+            <div class="cta-row">
+              <a class="btn btn-primary btn-dl btn-dl-lg" data-primary-cta data-dmg href="https://github.com/RohitYajee8076/oxearth/releases/latest/download/OxEarth-0.3.0-arm64.dmg" rel="noopener noreferrer">
+                <svg class="apple-mark" viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>
+                <span class="dl-copy">
+                  <span class="dl-label">Download<span class="dl-rest"> for Mac (.dmg)</span></span>
+                  <span class="dl-sub">Apple Silicon · macOS 14+ · v0.3.0 · Free &amp; MIT</span>
+                </span>
+              </a>
+              <div class="cli-chip">
+                <div class="cli-top">
+                  <span class="cli-label">Terminal</span>
+                  <button class="copy-btn" type="button" aria-label="Copy terminal install command" data-copy="curl -fsSL https://oxearth.dev/install.sh | sh">Copy</button>
+                  <span class="copy-status" aria-hidden="true" hidden></span>
+                </div>
+                <code>curl -fsSL https://oxearth.dev/install.sh | sh</code>
+              </div>
+            </div>
+            <p class="install-fine">The terminal command installs the <code>oxearth</code> command-line tool and checks its SHA-256 first. It needs Python 3.9 or later.</p>
+            <span id="copy-live-status" class="sr-only" role="status" aria-live="polite"></span>
+          </div>
+
+          <ol class="install-steps">
+            <li><span class="step-num">01</span><div><h3>Open the .dmg</h3><p>Double-click the download to mount it.</p></div></li>
+            <li><span class="step-num">02</span><div><h3>Drag OxEarth to Applications</h3><p>Then open it from Launchpad or Spotlight.</p></div></li>
+            <li><span class="step-num">03</span><div><h3>Grant three permissions</h3><p>Accessibility and Screen Recording, plus an optional Microphone. Guided setup explains each one.</p></div></li>
+            <li><span class="step-num">04</span><div><h3>Press <kbd class="kbd">⌥Space</kbd></h3><p>Speak, type, or hold Right Option. That’s it.</p></div></li>
+          </ol>
+        </div>
+
+        <details class="source-build">
+          <summary>Prefer to build from source?</summary>
+          <div class="source-build-body">
+            <p>Needs macOS 14+, Python 3.9+, and Apple Command Line Tools with Swift 6. Full Xcode is not required.</p>
+            <div class="cmd-line">
+              <code>git clone https://github.com/RohitYajee8076/oxearth.git &amp;&amp; cd oxearth</code>
+              <button class="copy-btn" type="button" aria-label="Copy clone command" data-copy="git clone https://github.com/RohitYajee8076/oxearth.git && cd oxearth">Copy</button>
+              <span class="copy-status" aria-hidden="true" hidden></span>
+            </div>
+            <div class="cmd-line">
+              <code>cp .env.example .env &amp;&amp; make install &amp;&amp; make run-app</code>
+              <button class="copy-btn" type="button" aria-label="Copy build command" data-copy="cp .env.example .env && make install && make run-app">Copy</button>
+              <span class="copy-status" aria-hidden="true" hidden></span>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand-col">
+        <a class="brand" href="./" aria-label="OxEarth home">
+          <svg class="brand-mark" data-brand="oxearth" viewBox="0 0 64 64" width="26" height="26" fill="none" aria-hidden="true" focusable="false">
+            <g transform="rotate(-22 32 32)"><path d="M5 32A27 9 0 0 1 59 32" stroke="url(#oxr)" stroke-width="2" stroke-linecap="round" opacity="0.5"/></g>
+            <circle cx="32" cy="32" r="19" fill="url(#oxg)"/>
+            <path d="M32 13c-7.5 5.5-7.5 32.5 0 38M32 13c7.5 5.5 7.5 32.5 0 38M13.5 32h37" stroke="#fff" stroke-opacity="0.32" stroke-width="1.2" stroke-linecap="round"/>
+            <g transform="rotate(-22 32 32)"><path d="M59 32A27 9 0 0 1 5 32" stroke="url(#oxr)" stroke-width="2.6" stroke-linecap="round"/><circle cx="55.6" cy="28.4" r="2.8" fill="#F6E3A6" stroke="#B8862B" stroke-width="1.2"/></g>
+          </svg>
+          <span class="brand-wordmark">OxEarth</span>
+        </a>
+        <p class="footer-note">v0.3.0 · Open source under the MIT License · Built for macOS 14 and later.</p>
+      </div>
+
+      <nav class="footer-links" aria-label="Footer">
+        <a href="trust/">Privacy</a>
+        <a href="benchmarks/">Speed &amp; timing</a>
+        <a href="vs/">Compare</a>
+        <a href="https://github.com/RohitYajee8076/oxearth/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/RohitYajee8076/oxearth" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

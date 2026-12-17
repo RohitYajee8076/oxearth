@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability (private)
+    url: https://github.com/RohitYajee8076/oxearth/security/advisories/new
+    about: Please do not open a public issue for a security problem. Use GitHub private vulnerability reporting. We aim to reply within 72 hours.
+  - name: Read the security policy
+    url: https://github.com/RohitYajee8076/oxearth/blob/main/SECURITY.md
+    about: See what leaves your Mac and which protections OxEarth enforces.
+  - name: Read the contributing guide
+    url: https://github.com/RohitYajee8076/oxearth/blob/main/CONTRIBUTING.md
+    about: Learn how to set up, test, and submit a pull request.

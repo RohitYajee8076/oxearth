@@ -1,0 +1,11 @@
+{
+  "name": "oxearth",
+  "version": "0.3.0",
+  "description": "OxEarth for Codex: macOS AI companion with parallel browser tasks, quiet watches, local habit memory, and MCP tools. Runs `oxearth mcp` (use .venv/bin/oxearth from a source checkout).",
+  "mcpServers": {
+    "oxearth": {
+      "command": "oxearth",
+      "args": ["mcp"]
+    }
+  }
+}

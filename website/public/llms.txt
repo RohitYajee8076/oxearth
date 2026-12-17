@@ -1,0 +1,39 @@
+# OxEarth
+
+> Talk to your Mac. Keep working. Free, open-source (MIT) macOS companion that works in the background across your apps and live Chrome or Edge tabs while your cursor stays yours.
+
+## Download (v0.3.0)
+- Direct download for Mac (.dmg), Apple Silicon, macOS 14 or later, free and MIT: https://github.com/RohitYajee8076/oxearth/releases/latest/download/OxEarth-0.3.0-arm64.dmg
+- Terminal: `curl -fsSL https://oxearth.dev/install.sh | sh` installs the `oxearth` command-line tool after verifying its SHA-256 checksum (needs Python 3.9 or later).
+- Build from source: `git clone https://github.com/RohitYajee8076/oxearth.git && cd oxearth`, then `cp .env.example .env && make install && make run-app`.
+
+## Ways to talk to it
+- Press Option + Space (⌥Space) from any app to open the command pill.
+- Hold Right Option for push-to-talk with zero cutoff. Release to send.
+- Say "Hey Earth" for hands-free wake. Detection runs on your Mac.
+- Tap Escape twice (Esc×2) to stop every task instantly. Say "quit" to exit the app.
+
+## What v0.3.0 ships
+- True cursor-free Background mode: acts inside other apps through accessibility while your pointer and typing stay yours.
+- Live Chrome and Edge tab control at the page level, in your signed-in profiles.
+- Parallel tasks: several orbits at once, each on its own lane.
+- Zero-token screen watches: local change detection that wakes your model only on a real change.
+- MCP tools inside the same task loop, under the same approvals.
+- Pixel-level password blackout, checked before every frame. If a frame can't be verified, the image is withheld.
+- Interactive step-by-step Guide mode that waits for you at every step and never clicks for you.
+- Bring any model: Gemini, OpenAI, Claude, DeepSeek, Ollama or any local OpenAI-compatible server, plus local offline speech. Keys stay in your Keychain.
+- Seven-state Meridian Orb companion: Idle, Listening, Thinking, Working, Confirm, Error, and Done (plus a quiet Paused state).
+
+## Honest comparison (reviewed December 2026)
+- OxEarth: free MIT app; parallel tasks, live Chrome and Edge tab control, zero-token watches, MCP tools, wake word.
+- Freefall: free MIT app with a wide model list, Background and Guide modes, hold-to-talk, Live mode in preview, and an MCP server. One agent acts at a time.
+- OpenAI Skydive: computer-use mode in the ChatGPT Mac app. Closed source, OpenAI models only, needs a paid ChatGPT plan.
+- Full table: https://oxearth.dev/vs/
+
+## Pages
+- Home: https://oxearth.dev/
+- Privacy & Trust: https://oxearth.dev/trust/
+- Speed & Timing: https://oxearth.dev/benchmarks/
+- Comparison: https://oxearth.dev/vs/
+- Source code: https://github.com/RohitYajee8076/oxearth
+- Releases: https://github.com/RohitYajee8076/oxearth/releases

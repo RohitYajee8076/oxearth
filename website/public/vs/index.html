@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Compare OxEarth, Freefall &amp; OpenAI Skydive</title>
+  <meta name="description" content="An honest December 2026 comparison of OxEarth v0.3.0, Freefall, and OpenAI Skydive on shipped features, with plain guidance on when each Mac assistant is the right pick." />
+  <link rel="canonical" href="https://oxearth.dev/vs/" />
+  <meta property="og:title" content="Compare OxEarth, Freefall &amp; OpenAI Skydive" />
+  <meta property="og:description" content="An honest December 2026 comparison of OxEarth v0.3.0, Freefall, and OpenAI Skydive on shipped features, with plain guidance on when each Mac assistant is the right pick." />
+  <meta property="og:url" content="https://oxearth.dev/vs/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="https://oxearth.dev/assets/oxearth-og.png" />
+  <meta property="og:image:alt" content="OxEarth’s macOS companion preview beside the words “Talk to your Mac. Keep working.”" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Compare OxEarth, Freefall &amp; OpenAI Skydive" />
+  <meta name="twitter:description" content="An honest December 2026 comparison of OxEarth v0.3.0, Freefall, and OpenAI Skydive on shipped features, with plain guidance on when each Mac assistant is the right pick." />
+  <meta name="twitter:image" content="https://oxearth.dev/assets/oxearth-og.png" />
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+  <script>document.documentElement.classList.add("has-js");try{var t=localStorage.getItem("oxearth-theme");if(t==="dusk"||t==="light")document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+  <link rel="preconnect" href="https://api.fontshare.com" />
+  <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@400,500,700,800&amp;display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;family=Plus+Jakarta+Sans:wght@500;700;800&amp;display=swap" />
+  <link rel="stylesheet" href="../styles.css" />
+</head>
+<body>
+  <svg class="svg-defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="oxg" x1="14" y1="12" x2="50" y2="52" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1FA377"/><stop offset="0.48" stop-color="#16805B"/><stop offset="1" stop-color="#2864AA"/></linearGradient>
+      <linearGradient id="oxr" x1="5" y1="32" x2="59" y2="32" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#E8C46A"/><stop offset="0.55" stop-color="#C99A38"/><stop offset="1" stop-color="#9C7220"/></linearGradient>
+      <linearGradient id="ffg" x1="10" y1="6" x2="56" y2="62" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ff9a6a"/><stop offset="0.55" stop-color="#ff6a35"/><stop offset="1" stop-color="#e8532b"/></linearGradient>
+    </defs>
+  </svg>
+
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="masthead">
+    <div class="container masthead-inner">
+      <a class="brand" href="../" aria-label="OxEarth home">
+        <svg class="brand-mark" data-brand="oxearth" viewBox="0 0 64 64" width="30" height="30" fill="none" aria-hidden="true" focusable="false">
+          <g transform="rotate(-22 32 32)"><path d="M5 32A27 9 0 0 1 59 32" stroke="url(#oxr)" stroke-width="2" stroke-linecap="round" opacity="0.5"/></g>
+          <circle cx="32" cy="32" r="19" fill="url(#oxg)"/>
+          <path d="M32 13c-7.5 5.5-7.5 32.5 0 38M32 13c7.5 5.5 7.5 32.5 0 38M13.5 32h37" stroke="#fff" stroke-opacity="0.32" stroke-width="1.2" stroke-linecap="round"/>
+          <g transform="rotate(-22 32 32)"><path d="M59 32A27 9 0 0 1 5 32" stroke="url(#oxr)" stroke-width="2.6" stroke-linecap="round"/><circle cx="55.6" cy="28.4" r="2.8" fill="#F6E3A6" stroke="#B8862B" stroke-width="1.2"/></g>
+        </svg>
+        <span class="brand-wordmark">OxEarth</span>
+      </a>
+
+      <nav class="nav-primary" aria-label="Primary">
+        <a href="../#workflow">Workflow</a>
+        <a href="../#companion">The orb</a>
+        <a href="../#demo">Demo</a>
+        <a href="../#features">Features</a>
+        <a href="./" aria-current="page">Compare</a>
+        <a href="../trust/">Privacy</a>
+      </nav>
+
+      <div class="masthead-actions">
+        <a class="icon-link" href="https://github.com/RohitYajee8076/oxearth" target="_blank" rel="noopener noreferrer" aria-label="OxEarth on GitHub">
+          <svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+        </a>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle Dusk theme" aria-pressed="false">
+          <span class="theme-swatch" aria-hidden="true"></span>
+          <span class="theme-label" data-theme-label>Dusk</span>
+        </button>
+        <a class="btn btn-primary btn-dl btn-dl-nav" data-primary-cta data-dmg href="https://github.com/RohitYajee8076/oxearth/releases/latest/download/OxEarth-0.3.0-arm64.dmg" rel="noopener noreferrer">
+          <svg class="apple-mark" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>
+          <span class="dl-copy">
+            <span class="dl-label">Download<span class="dl-rest"> for Mac (.dmg)</span></span>
+            <span class="dl-sub">Apple Silicon · macOS 14+ · v0.3.0 · Free &amp; MIT</span>
+          </span>
+        </a>
+        <button id="mobile-nav-btn" class="mobile-nav-btn" type="button" aria-expanded="false" aria-controls="mobile-nav-drawer">Menu</button>
+      </div>
+    </div>
+
+    <div id="mobile-nav-drawer" class="mobile-drawer" hidden>
+      <nav class="container" aria-label="Mobile navigation">
+        <ul class="mobile-drawer-list">
+          <li><a href="../#workflow">Workflow</a></li>
+          <li><a href="../#companion">The orb</a></li>
+          <li><a href="../#demo">Demo</a></li>
+          <li><a href="../#features">Features</a></li>
+          <li><a href="./">Compare</a></li>
+          <li><a href="../trust/">Privacy</a></li>
+          <li><a href="../benchmarks/">Speed &amp; timing</a></li>
+          <li><a href="https://github.com/RohitYajee8076/oxearth" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="subpage-hero">
+      <div class="container">
+        <p class="eyebrow">Comparison · December 2026</p>
+        <h1>OxEarth, Freefall, and OpenAI Skydive.</h1>
+        <p class="section-lede">
+          Three ways to talk to your Mac and have it act. This page compares what each one ships today, using public docs. Where another project does something as well as OxEarth, or better, it says so.
+        </p>
+      </div>
+    </section>
+
+    <section class="section subpage-section">
+      <div class="container">
+        <div class="brand-cards">
+          <article class="brand-card is-primary">
+            <svg class="brand-mark" data-brand="oxearth" viewBox="0 0 64 64" width="44" height="44" fill="none" aria-hidden="true" focusable="false">
+              <g transform="rotate(-22 32 32)"><path d="M5 32A27 9 0 0 1 59 32" stroke="url(#oxr)" stroke-width="2" stroke-linecap="round" opacity="0.5"/></g>
+              <circle cx="32" cy="32" r="19" fill="url(#oxg)"/>
+              <path d="M32 13c-7.5 5.5-7.5 32.5 0 38M32 13c7.5 5.5 7.5 32.5 0 38M13.5 32h37" stroke="#fff" stroke-opacity="0.32" stroke-width="1.2" stroke-linecap="round"/>
+              <g transform="rotate(-22 32 32)"><path d="M59 32A27 9 0 0 1 5 32" stroke="url(#oxr)" stroke-width="2.6" stroke-linecap="round"/><circle cx="55.6" cy="28.4" r="2.8" fill="#F6E3A6" stroke="#B8862B" stroke-width="1.2"/></g>
+            </svg>
+            <h2 class="brand-card-name">OxEarth</h2>
+            <p>Open-source Mac companion built for parallel, background work. v0.3.0.</p>
+          </article>
+          <article class="brand-card">
+            <svg class="brand-mark" data-brand="freefall" viewBox="0 0 64 64" width="44" height="44" aria-hidden="true" focusable="false">
+              <path d="M6 4 L44 15 C55 18 62 28 62 38 C62 52 51 62 38 62 C27 62 18 55 15 45 Z" fill="url(#ffg)"/>
+              <ellipse cx="41" cy="29" rx="9" ry="4.6" transform="rotate(-28 41 29)" fill="#fff" fill-opacity="0.38"/>
+            </svg>
+            <h2 class="brand-card-name">Freefall</h2>
+            <p>Mature open-source voice agent with a wide model list and a big community.</p>
+          </article>
+          <article class="brand-card">
+            <svg class="brand-mark" data-brand="openai" viewBox="0 0 24 24" width="44" height="44" fill="currentColor" aria-hidden="true" focusable="false">
+              <path d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/>
+            </svg>
+            <h2 class="brand-card-name">OpenAI Skydive</h2>
+            <p>Computer-use mode inside the ChatGPT Mac app, managed by OpenAI.</p>
+          </article>
+        </div>
+
+        <table class="ledger-table" role="table">
+          <caption>Feature and workflow comparison of OxEarth v0.3.0, Freefall, and OpenAI Skydive, reviewed December 2026.</caption>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">Capability</th>
+              <th scope="col" role="columnheader" class="col-primary">
+                <span class="brand-lockup">
+                  <svg class="brand-mark" data-brand="oxearth" viewBox="0 0 64 64" width="26" height="26" fill="none" aria-hidden="true" focusable="false">
+                    <g transform="rotate(-22 32 32)"><path d="M5 32A27 9 0 0 1 59 32" stroke="url(#oxr)" stroke-width="2" stroke-linecap="round" opacity="0.5"/></g>
+                    <circle cx="32" cy="32" r="19" fill="url(#oxg)"/>
+                    <path d="M32 13c-7.5 5.5-7.5 32.5 0 38M32 13c7.5 5.5 7.5 32.5 0 38M13.5 32h37" stroke="#fff" stroke-opacity="0.32" stroke-width="1.2" stroke-linecap="round"/>
+                    <g transform="rotate(-22 32 32)"><path d="M59 32A27 9 0 0 1 5 32" stroke="url(#oxr)" stroke-width="2.6" stroke-linecap="round"/><circle cx="55.6" cy="28.4" r="2.8" fill="#F6E3A6" stroke="#B8862B" stroke-width="1.2"/></g>
+                  </svg>
+                  <span>OxEarth</span>
+                </span>
+              </th>
+              <th scope="col" role="columnheader">
+                <span class="brand-lockup">
+                  <svg class="brand-mark" data-brand="freefall" viewBox="0 0 64 64" width="26" height="26" aria-hidden="true" focusable="false">
+                    <path d="M6 4 L44 15 C55 18 62 28 62 38 C62 52 51 62 38 62 C27 62 18 55 15 45 Z" fill="url(#ffg)"/>
+                    <ellipse cx="41" cy="29" rx="9" ry="4.6" transform="rotate(-28 41 29)" fill="#fff" fill-opacity="0.38"/>
+                  </svg>
+                  <span>Freefall</span>
+                </span>
+              </th>
+              <th scope="col" role="columnheader">
+                <span class="brand-lockup">
+                  <svg class="brand-mark" data-brand="openai" viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true" focusable="false">
+                    <path d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/>
+                  </svg>
+                  <span>OpenAI Skydive</span>
+                </span>
+              </th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            <tr role="row">
+              <th scope="row" role="rowheader">Mac download</th>
+              <td role="cell" class="col-primary" data-label="OxEarth"><span class="tag tag-yes">Yes</span> Direct <code>.dmg</code> for Apple Silicon on macOS 14+, plus a one-line terminal installer.</td>
+              <td role="cell" data-label="Freefall"><span class="tag tag-yes">Yes</span> <code>.dmg</code> download and a one-line installer.</td>
+              <td role="cell" data-label="OpenAI Skydive"><span class="tag tag-yes">Yes</span> Built into the ChatGPT Mac app. Nothing separate to install.</td>
+            </tr>
+            <tr role="row">
+              <th scope="row" role="rowheader">License &amp; price</th>
+              <td role="cell" class="col-primary" data-label="OxEarth"><span class="tag tag-yes">Free</span> MIT open source. You pay only your model provider, or nothing with a local model.</td>
+              <td role="cell" data-label="Freefall"><span class="tag tag-yes">Free</span> MIT open source. Same model-usage terms.</td>
+              <td role="cell" data-label="OpenAI Skydive"><span class="tag tag-no">Paid</span> Closed source. Needs a ChatGPT Pro plan or a Business Premium seat.</td>
+            </tr>
+            <tr role="row">
+              <th scope="row" role="rowheader">Models</th>
+              <td role="cell" class="col-primary" data-label="OxEarth"><span class="tag tag-yes">Any</span> Gemini, OpenAI, Claude, DeepSeek, Ollama, or any OpenAI-compatible endpoint.</td>
+              <td role="cell" data-label="Freefall"><span class="tag tag-yes">Any</span> OpenAI, Anthropic, Gemini, OpenRouter, DeepSeek, and local servers including LM Studio and vLLM.</td>
+              <td role="cell" data-label="OpenAI Skydive"><span class="tag tag-no">OpenAI only</span> OpenAI’s own model family.</td>
+            </tr>
+            <tr role="row">
+              <th scope="row" role="rowheader">Voice</th>
+              <td role="cell" class="col-primary" data-label="OxEarth"><span class="tag tag-yes">Yes</span> Hold Right Option for push-to-talk with no cutoff, “Hey Earth” hands-free wake, and local offline speech.</td>
+              <td role="cell" data-label="Freefall"><span class="tag tag-yes">Yes</span> Hold-to-talk, voice that stays on your Mac, spoken replies, and a Live mode in preview.</td>
+              <td role="cell" data-label="OpenAI Skydive"><span class="tag tag-yes">Yes</span> Talk to it inside the ChatGPT app.</td>
+            </tr>
+            <tr role="row">
+              <th scope="row" role="rowheader">Cursor-free Background mode</th>
+              <td role="cell" class="col-primary" data-label="OxEarth"><span class="tag tag-yes">Yes</span> Works inside the target app while your pointer and typing stay yours.</td>
+              <td role="cell" data-label="Freefall"><span class="tag tag-yes">Yes</span> Background mode does the same.</td>
+              <td role="cell" data-label="OpenAI Skydive"><span class="tag tag-na">Not stated</span> Not covered in OpenAI’s docs.</td>
+            </tr>
+            <tr role="row">
+              <th scope="row" role="rowheader">Parallel tasks</th>
+              <td role="cell" class="col-primary" data-label="OxEarth"><span class="tag tag-yes">Yes</span> Several orbits at once, each tracked on its own lane.</td>
+              <td role="cell" data-label="Freefall"><span class="tag tag-no">No</span> One agent acts on the Mac at a time.</td>
+              <td role="cell" data-label="OpenAI Skydive"><span class="tag tag-na">Not stated</span> Not covered in OpenAI’s docs.</td>
+            </tr>
+            <tr role="row">
+              <th scope="row" role="rowheader">Live Chrome &amp; Edge tabs</th>
+              <td role="cell" class="col-primary" data-label="OxEarth"><span class="tag tag-yes">Yes</span> Page-level control of real tabs in your signed-in profiles.</td>
+              <td role="cell" data-label="Freefall"><span class="tag tag-na">Partly</span> Drives browsers through the screen and accessibility.</td>
+              <td role="cell" data-label="OpenAI Skydive"><span class="tag tag-na">Not stated</span> Not covered in OpenAI’s docs.</td>
+            </tr>
+            <tr role="row">
+              <th scope="row" role="rowheader">Zero-token screen watches</th>
+              <td role="cell" class="col-primary" data-label="OxEarth"><span class="tag tag-yes">Yes</span> Local change detection. The model wakes only on a real change.</td>
+              <td role="cell" data-label="Freefall"><span class="tag tag-na">Not listed</span> Not among its listed features.</td>
+              <td role="cell" data-label="OpenAI Skydive"><span class="tag tag-na">Not stated</span> Not covered in OpenAI’s docs.</td>
+            </tr>
+            <tr role="row">
+              <th scope="row" role="rowheader">MCP tools</th>
+              <td role="cell" class="col-primary" data-label="OxEarth"><span class="tag tag-yes">Yes</span> Uses MCP tools inside the task loop, under the same approvals.</td>
+              <td role="cell" data-label="Freefall"><span class="tag tag-na">Partly</span> Runs as an MCP server so other agents can drive it.</td>
+              <td role="cell" data-label="OpenAI Skydive"><span class="tag tag-na">Not stated</span> Not covered in OpenAI’s docs.</td>
+            </tr>
+            <tr role="row">
+              <th scope="row" role="rowheader">Guide mode</th>
+              <td role="cell" class="col-primary" data-label="OxEarth"><span class="tag tag-yes">Yes</span> Interactive and step by step. It waits for you at every step.</td>
+              <td role="cell" data-label="Freefall"><span class="tag tag-yes">Yes</span> Points, draws, and explains. It never acts.</td>
+              <td role="cell" data-label="OpenAI Skydive"><span class="tag tag-na">Not stated</span> Not covered in OpenAI’s docs.</td>
+            </tr>
+            <tr role="row">
+              <th scope="row" role="rowheader">Password protection</th>
+              <td role="cell" class="col-primary" data-label="OxEarth"><span class="tag tag-yes">Yes</span> Pixel-level blackout of password fields, checked before every frame. If it can’t verify, the image is withheld.</td>
+              <td role="cell" data-label="Freefall"><span class="tag tag-yes">Yes</span> Masks secure fields and asks before entering a password.</td>
+              <td role="cell" data-label="OpenAI Skydive"><span class="tag tag-na">Managed</span> Handled by OpenAI under its own policies.</td>
+            </tr>
+            <tr role="row">
+              <th scope="row" role="rowheader">Approvals &amp; stopping</th>
+              <td role="cell" class="col-primary" data-label="OxEarth"><span class="tag tag-yes">Yes</span> Single-use approval before sending, buying, deleting, or terminal commands. Esc×2 stops everything.</td>
+              <td role="cell" data-label="Freefall"><span class="tag tag-yes">Yes</span> Asks before sending, deleting, paying, or entering a password. Esc twice stops everything.</td>
+              <td role="cell" data-label="OpenAI Skydive"><span class="tag tag-yes">Yes</span> Confirmation steps. Stop with the mouse, a button, Esc twice, or the shortcut.</td>
+            </tr>
+            <tr role="row">
+              <th scope="row" role="rowheader">Platforms</th>
+              <td role="cell" class="col-primary" data-label="OxEarth"><span class="tag tag-na">Mac only</span> Apple Silicon, macOS 14 or later.</td>
+              <td role="cell" data-label="Freefall"><span class="tag tag-yes">Wider</span> macOS 14+, with Windows and Linux on the way.</td>
+              <td role="cell" data-label="OpenAI Skydive"><span class="tag tag-na">Mac</span> macOS today. Windows is listed as coming.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <p class="table-note">Reviewed in <time datetime="2026-12">December 2026</time> against each project’s public documentation. Product names and marks belong to their owners and appear only to identify each product. OxEarth is not affiliated with OpenAI, Freefall, or Apple.</p>
+      </div>
+    </section>
+
+    <section class="section section-tint">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">02 — Honest guidance</p>
+          <h2>When to pick each.</h2>
+        </div>
+
+        <div class="editorial-columns">
+          <article class="editorial-col is-primary">
+            <span class="brand-lockup">
+              <svg class="brand-mark" data-brand="oxearth" viewBox="0 0 64 64" width="30" height="30" fill="none" aria-hidden="true" focusable="false">
+                <g transform="rotate(-22 32 32)"><path d="M5 32A27 9 0 0 1 59 32" stroke="url(#oxr)" stroke-width="2" stroke-linecap="round" opacity="0.5"/></g>
+                <circle cx="32" cy="32" r="19" fill="url(#oxg)"/>
+                <path d="M32 13c-7.5 5.5-7.5 32.5 0 38M32 13c7.5 5.5 7.5 32.5 0 38M13.5 32h37" stroke="#fff" stroke-opacity="0.32" stroke-width="1.2" stroke-linecap="round"/>
+                <g transform="rotate(-22 32 32)"><path d="M59 32A27 9 0 0 1 5 32" stroke="url(#oxr)" stroke-width="2.6" stroke-linecap="round"/><circle cx="55.6" cy="28.4" r="2.8" fill="#F6E3A6" stroke="#B8862B" stroke-width="1.2"/></g>
+              </svg>
+              <span>OxEarth</span>
+            </span>
+            <h3>Pick OxEarth if…</h3>
+            <p>You want several tasks running at once, cursor-free work in the background, live Chrome or Edge tab control, quiet zero-token watches, or MCP tools inside the same loop. You’re on an Apple Silicon Mac and want a free, MIT-licensed app.</p>
+          </article>
+
+          <article class="editorial-col">
+            <span class="brand-lockup">
+              <svg class="brand-mark" data-brand="freefall" viewBox="0 0 64 64" width="30" height="30" aria-hidden="true" focusable="false">
+                <path d="M6 4 L44 15 C55 18 62 28 62 38 C62 52 51 62 38 62 C27 62 18 55 15 45 Z" fill="url(#ffg)"/>
+                <ellipse cx="41" cy="29" rx="9" ry="4.6" transform="rotate(-28 41 29)" fill="#fff" fill-opacity="0.38"/>
+              </svg>
+              <span>Freefall</span>
+            </span>
+            <h3>Pick Freefall if…</h3>
+            <p>You want the more established open-source option with a large community, the widest list of local model servers, instant no-model commands, or Live mode in preview. It’s also a good choice if you’ll need Windows or Linux soon.</p>
+          </article>
+
+          <article class="editorial-col">
+            <span class="brand-lockup">
+              <svg class="brand-mark" data-brand="openai" viewBox="0 0 24 24" width="30" height="30" fill="currentColor" aria-hidden="true" focusable="false">
+                <path d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/>
+              </svg>
+              <span>OpenAI Skydive</span>
+            </span>
+            <h3>Pick OpenAI Skydive if…</h3>
+            <p>You already pay for ChatGPT Pro or a Business Premium seat and want computer use built into the ChatGPT Mac app, with OpenAI managing models, updates, and data handling for you.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">03 — Official project pages</p>
+          <h2>Verify directly with each project.</h2>
+          <p class="section-lede">Capabilities, releases, and pricing change. Check each project’s own site for the latest.</p>
+        </div>
+
+        <ul class="source-links">
+          <li><a class="link-quiet" href="https://github.com/RohitYajee8076/oxearth" target="_blank" rel="noopener noreferrer">OxEarth on GitHub</a></li>
+          <li><a class="link-quiet" href="https://freefall.run/" target="_blank" rel="noopener noreferrer">Freefall</a></li>
+          <li><a class="link-quiet" href="https://github.com/walidboulanouar/freefall" target="_blank" rel="noopener noreferrer">Freefall on GitHub</a></li>
+          <li><a class="link-quiet" href="https://openai.com/index/meet-skydive/" target="_blank" rel="noopener noreferrer">OpenAI Skydive</a></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section band-obsidian">
+      <div class="container closing-cta-band">
+        <div class="closing-cta-copy">
+          <p class="eyebrow">Free &amp; open source</p>
+          <h2>Try it in a minute.</h2>
+          <p>About 3 MB, Apple Silicon, macOS 14 or later. No account and no relay server.</p>
+        </div>
+        <div class="closing-cta-actions">
+          <a class="btn btn-primary btn-dl btn-dl-lg" data-primary-cta data-dmg href="https://github.com/RohitYajee8076/oxearth/releases/latest/download/OxEarth-0.3.0-arm64.dmg" rel="noopener noreferrer">
+            <svg class="apple-mark" viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>
+            <span class="dl-copy">
+              <span class="dl-label">Download<span class="dl-rest"> for Mac (.dmg)</span></span>
+              <span class="dl-sub">Apple Silicon · macOS 14+ · v0.3.0 · Free &amp; MIT</span>
+            </span>
+          </a>
+          <a class="link-quiet" href="../trust/">Read the privacy guide</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand-col">
+        <a class="brand" href="../" aria-label="OxEarth home">
+          <svg class="brand-mark" data-brand="oxearth" viewBox="0 0 64 64" width="26" height="26" fill="none" aria-hidden="true" focusable="false">
+            <g transform="rotate(-22 32 32)"><path d="M5 32A27 9 0 0 1 59 32" stroke="url(#oxr)" stroke-width="2" stroke-linecap="round" opacity="0.5"/></g>
+            <circle cx="32" cy="32" r="19" fill="url(#oxg)"/>
+            <path d="M32 13c-7.5 5.5-7.5 32.5 0 38M32 13c7.5 5.5 7.5 32.5 0 38M13.5 32h37" stroke="#fff" stroke-opacity="0.32" stroke-width="1.2" stroke-linecap="round"/>
+            <g transform="rotate(-22 32 32)"><path d="M59 32A27 9 0 0 1 5 32" stroke="url(#oxr)" stroke-width="2.6" stroke-linecap="round"/><circle cx="55.6" cy="28.4" r="2.8" fill="#F6E3A6" stroke="#B8862B" stroke-width="1.2"/></g>
+          </svg>
+          <span class="brand-wordmark">OxEarth</span>
+        </a>
+        <p class="footer-note">v0.3.0 · Open source under the MIT License · Built for macOS 14 and later.</p>
+      </div>
+
+      <nav class="footer-links" aria-label="Footer">
+        <a href="../">Home</a>
+        <a href="../trust/">Privacy</a>
+        <a href="../benchmarks/">Speed &amp; timing</a>
+        <a href="https://github.com/RohitYajee8076/oxearth/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/RohitYajee8076/oxearth" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="../app.js" defer></script>
+</body>
+</html>
