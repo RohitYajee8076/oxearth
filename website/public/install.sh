@@ -74,7 +74,8 @@ main() {
   VENV="$install_dir/.venv"
   umask 077
   if [ "$install_dir" = "$HOME/.oxearth" ]; then
-    mkdir -p "$HOME/.oxearth" && chmod 700 "$HOME/.oxearth" || die "could not secure $HOME/.oxearth"
+    mkdir -p "$HOME/.oxearth" || die "could not create $HOME/.oxearth"
+    chmod 700 "$HOME/.oxearth" || die "could not secure $HOME/.oxearth"
   else
     mkdir -p "$install_dir" || die "could not create $install_dir"
   fi

@@ -113,6 +113,23 @@ class EgressPolicy:
     @classmethod
     def load(cls, path: Optional[Path] = None) -> EgressPolicy:
         path = (path or cls.default_path()).expanduser()
+        if os.name == "nt":
+            if not path.exists():
+                return cls()
+            if path.is_symlink() or not path.is_file():
+                raise EgressPolicyError("Egress policy must be a regular file.")
+            try:
+                payload = path.read_bytes()
+                if len(payload) > _MAX_POLICY_BYTES:
+                    raise EgressPolicyError("Egress policy is too large.")
+                config = json.loads(payload)
+                if not isinstance(config, dict):
+                    raise EgressPolicyError("Egress policy must be a JSON object.")
+                return cls(**config)
+            except (ValueError, TypeError, AttributeError, OSError) as exc:
+                if isinstance(exc, EgressPolicyError):
+                    raise
+                raise EgressPolicyError("Invalid egress policy.") from exc
         try:
             fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         except FileNotFoundError:
@@ -155,6 +172,20 @@ class EgressPolicy:
         if len(payload) > _MAX_POLICY_BYTES:
             raise EgressPolicyError("Egress policy is too large.")
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if os.name == "nt":
+            if path.parent.is_symlink() or path.is_symlink():
+                raise EgressPolicyError("Egress policy cannot use symlinks.")
+            tmp = path.parent / f".{path.name}.{secrets.token_hex(12)}"
+            try:
+                tmp.write_bytes(payload)
+                os.replace(tmp, path)
+            finally:
+                if tmp.exists():
+                    try:
+                        tmp.unlink()
+                    except OSError:
+                        pass
+            return
         directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         staging = f".{path.name}.{secrets.token_hex(12)}"
         created = False

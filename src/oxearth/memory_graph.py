@@ -332,9 +332,9 @@ class HabitMemory:
                 fh.write(encoded)
                 fh.flush()
                 os.fsync(fh.fileno())
-            if platform.system() == "Windows":
-                _apply_and_verify_windows_private_dacl(tmp_path)
             os.replace(tmp_path, self.state_path)
+            if platform.system() == "Windows":
+                _apply_and_verify_windows_private_dacl(self.state_path)
         except Exception:
             if fd >= 0:
                 try:

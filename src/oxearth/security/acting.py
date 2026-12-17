@@ -15,6 +15,11 @@ try:
 except ImportError:
     fcntl = None
 
+try:
+    import msvcrt
+except ImportError:
+    msvcrt = None
+
 
 class ActingLockError(RuntimeError):
     """The desktop input lock is busy or could not be established safely."""
@@ -50,6 +55,16 @@ def _process_start(pid: int) -> tuple[int, int]:
             return ticks // hz, ticks % hz * 1_000_000 // hz
         except (OSError, ValueError, IndexError):
             pass
+    elif sys.platform == "win32":
+        class _FILETIME(ctypes.Structure):
+            _fields_ = [("dwLowDateTime", ctypes.c_uint32), ("dwHighDateTime", ctypes.c_uint32)]
+        k32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+        handle = k32.GetCurrentProcess()
+        ct, et, kt, ut = _FILETIME(), _FILETIME(), _FILETIME(), _FILETIME()
+        if k32.GetProcessTimes(handle, ctypes.byref(ct), ctypes.byref(et), ctypes.byref(kt), ctypes.byref(ut)):
+            ft = (ct.dwHighDateTime << 32) | ct.dwLowDateTime
+            unix_us = max(1, (ft - 116444736000000000) // 10)
+            return unix_us // 1_000_000, unix_us % 1_000_000
     raise ActingLockError("Could not verify process start time for desktop input.")
 
 
@@ -76,7 +91,7 @@ class ActingLock:
         """Return False on contention, or True without touching the file for Dry-run/Guide."""
         if self._skip:
             return True
-        if fcntl is None:
+        if fcntl is None and msvcrt is None:
             raise ActingLockError("Desktop input locking is unavailable on this platform.")
         pid = os.getpid()
         with self._mutex:
@@ -88,15 +103,24 @@ class ActingLock:
             fd = self._open_lock()
             retained = False
             try:
-                try:
-                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                except OSError as exc:
-                    if exc.errno in (errno.EAGAIN, errno.EACCES):
+                if fcntl is not None:
+                    try:
+                        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    except OSError as exc:
+                        if exc.errno in (errno.EAGAIN, errno.EACCES):
+                            return False
+                        raise
+                else:
+                    try:
+                        os.lseek(fd, 0, os.SEEK_SET)
+                        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)  # type: ignore[union-attr]
+                    except OSError:
                         return False
-                    raise
                 sec, usec = _process_start(pid)
                 metadata = json.dumps({"pid": pid, "start_time_sec": sec, "start_time_usec": usec}).encode() + b"\n"
-                os.fchmod(fd, 0o600)
+                if hasattr(os, "fchmod"):
+                    os.fchmod(fd, 0o600)
+                os.lseek(fd, 0, os.SEEK_SET)
                 os.ftruncate(fd, 0)
                 if os.write(fd, metadata) != len(metadata):
                     raise ActingLockError("Could not write desktop input lock ownership.")
@@ -113,6 +137,10 @@ class ActingLock:
     def _open_lock(self) -> int:
         try:
             self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            if os.name == "nt":
+                if self.path.parent.is_symlink() or self.path.is_symlink():
+                    raise ActingLockError("Desktop input lock cannot use symlinks.")
+                return os.open(str(self.path), os.O_RDWR | os.O_CREAT, 0o600)
             dir_fd = os.open(self.path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
             try:
                 info = os.fstat(dir_fd)
@@ -140,8 +168,15 @@ class ActingLock:
             self._fd = self._owner_pid = None
             if fd is not None:
                 try:
-                    if owner_pid == os.getpid() and fcntl is not None:
-                        fcntl.flock(fd, fcntl.LOCK_UN)
+                    if owner_pid == os.getpid():
+                        if fcntl is not None:
+                            fcntl.flock(fd, fcntl.LOCK_UN)
+                        elif msvcrt is not None:
+                            try:
+                                os.lseek(fd, 0, os.SEEK_SET)
+                                msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+                            except OSError:
+                                pass
                 finally:
                     os.close(fd)
 
