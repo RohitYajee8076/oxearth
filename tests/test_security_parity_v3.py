@@ -288,10 +288,11 @@ def test_egress_persists_private_policy_and_rejects_invalid_policy(private_direc
     EgressPolicy(["api.example.com"], local_only=True).save(path)
     with pytest.raises(EgressPolicyError, match="loopback only"):
         EgressPolicy.load(path).validate_provider_url("https://api.example.com")
-    path.chmod(0o644)
-    with pytest.raises(EgressPolicyError, match="0600"):
-        EgressPolicy.load(path)
-    path.chmod(0o600)
+    if os.name != "nt":
+        path.chmod(0o644)
+        with pytest.raises(EgressPolicyError, match="0600"):
+            EgressPolicy.load(path)
+        path.chmod(0o600)
     path.write_text('{"local_only": "yes"}')
     with pytest.raises(EgressPolicyError, match="boolean"):
         EgressPolicy.load(path)

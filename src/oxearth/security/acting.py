@@ -20,6 +20,9 @@ try:
 except ImportError:
     msvcrt = None
 
+# Lock a high sentinel byte on Windows so mandatory byte-range locking never blocks read_text() on metadata bytes 0..N.
+_WIN_LOCK_OFFSET = 0x7FFF_0000
+
 
 class ActingLockError(RuntimeError):
     """The desktop input lock is busy or could not be established safely."""
@@ -121,7 +124,7 @@ class ActingLock:
                         raise
                 else:
                     try:
-                        os.lseek(fd, 0, os.SEEK_SET)
+                        os.lseek(fd, _WIN_LOCK_OFFSET, os.SEEK_SET)
                         msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)  # type: ignore[union-attr]
                     except OSError:
                         return False
@@ -182,7 +185,7 @@ class ActingLock:
                             fcntl.flock(fd, fcntl.LOCK_UN)
                         elif msvcrt is not None:
                             try:
-                                os.lseek(fd, 0, os.SEEK_SET)
+                                os.lseek(fd, _WIN_LOCK_OFFSET, os.SEEK_SET)
                                 msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
                             except OSError:
                                 pass

@@ -260,6 +260,27 @@ public enum OrbitHistoryStore {
     }
 }
 
+/// How to start the Python Brain: resolved without touching the file system so it can be unit-tested.
+public struct BrainLaunchSpec: Equatable, Sendable {
+    public let executable: URL
+    public let arguments: [String]
+    public let workingDirectory: URL
+    public let extraEnv: [String: String]
+
+    public init(executable: URL, arguments: [String], workingDirectory: URL, extraEnv: [String: String]) {
+        self.executable = executable
+        self.arguments = arguments
+        self.workingDirectory = workingDirectory
+        self.extraEnv = extraEnv
+    }
+
+    /// The directory passed as `--flows-dir`, if any.
+    public var flowsDirectory: URL? {
+        guard let flag = arguments.firstIndex(of: "--flows-dir"), arguments.indices.contains(flag + 1) else { return nil }
+        return URL(fileURLWithPath: arguments[flag + 1], isDirectory: true)
+    }
+}
+
 @MainActor
 public final class BrainBridge: ObservableObject {
     @Published public var connected: Bool = false
@@ -631,31 +652,87 @@ public final class BrainBridge: ObservableObject {
     }
 
     public func resolveRepoRoot() -> URL {
-        if let envRoot = ProcessInfo.processInfo.environment["OXEARTH_REPO_ROOT"]?
-            .trimmingCharacters(in: .whitespacesAndNewlines),
-           !envRoot.isEmpty {
-            return URL(fileURLWithPath: envRoot).standardizedFileURL.resolvingSymlinksInPath()
+        Self.resolveBrainLaunchSpec().workingDirectory
+    }
+
+    /// Picks the engine to launch, in priority order:
+    /// 1. `OXEARTH_REPO_ROOT` (developer override) → `<root>/.venv/bin/oxearth`
+    /// 2. The standalone Python bundled in `OxEarth.app/Contents/Resources/brain` (no external Python needed)
+    /// 3. A development checkout: `OxEarthRepoRoot` in Info.plist, an ancestor of the app, the current directory,
+    ///    then `~/.oxearth`
+    nonisolated public static func resolveBrainLaunchSpec(
+        env: [String: String] = ProcessInfo.processInfo.environment,
+        bundleResourceURL: URL? = Bundle.main.resourceURL,
+        bundlePath: String = Bundle.main.bundlePath,
+        infoDictionary: [String: Any]? = Bundle.main.infoDictionary,
+        currentDirectory: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath),
+        homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
+        isExecutable: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }
+    ) -> BrainLaunchSpec {
+        let dataDirectory = homeDirectory.appendingPathComponent(".oxearth", isDirectory: true)
+
+        if let envRoot = env["OXEARTH_REPO_ROOT"]?.trimmingCharacters(in: .whitespacesAndNewlines), !envRoot.isEmpty {
+            return repoLaunchSpec(root: URL(fileURLWithPath: envRoot).standardizedFileURL.resolvingSymlinksInPath(), env: env)
         }
-        if let plistRoot = Bundle.main.object(forInfoDictionaryKey: "OxEarthRepoRoot") as? String,
-           !plistRoot.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+
+        if let brain = bundleResourceURL?.appendingPathComponent("brain", isDirectory: true) {
+            let python = brain.appendingPathComponent("python/bin/python3")
+            if isExecutable(python.path) {
+                let flows = dataDirectory.appendingPathComponent("flows", isDirectory: true)
+                return BrainLaunchSpec(
+                    executable: python,
+                    arguments: ["-I", "-m", "oxearth", "serve", "--port", "0", "--flows-dir", flows.path, "--exit-on-eof"],
+                    workingDirectory: dataDirectory,
+                    extraEnv: [
+                        "PATH": prefixedPath("/opt/homebrew/bin:/usr/local/bin", env: env),
+                        "PYTHONHOME": brain.appendingPathComponent("python").path,
+                        "PYTHONPATH": brain.appendingPathComponent("site-packages").path,
+                        "PYTHONDONTWRITEBYTECODE": "1",
+                    ]
+                )
+            }
+        }
+
+        func hasVenvEngine(_ root: URL) -> Bool {
+            isExecutable(root.appendingPathComponent(".venv/bin/oxearth").path)
+        }
+        if let plistRoot = (infoDictionary?["OxEarthRepoRoot"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !plistRoot.isEmpty {
             let candidate = URL(fileURLWithPath: plistRoot).standardizedFileURL.resolvingSymlinksInPath()
-            if FileManager.default.isExecutableFile(atPath: candidate.appendingPathComponent(".venv/bin/oxearth").path) {
-                return candidate
-            }
+            if hasVenvEngine(candidate) { return repoLaunchSpec(root: candidate, env: env) }
         }
-        var cur = URL(fileURLWithPath: Bundle.main.bundlePath).resolvingSymlinksInPath()
+        var ancestor = URL(fileURLWithPath: bundlePath).resolvingSymlinksInPath()
         for _ in 0..<6 {
-            cur = cur.deletingLastPathComponent()
-            let candidate = cur.appendingPathComponent(".venv/bin/oxearth")
-            if FileManager.default.isExecutableFile(atPath: candidate.path) {
-                return cur
-            }
+            ancestor = ancestor.deletingLastPathComponent()
+            if hasVenvEngine(ancestor) { return repoLaunchSpec(root: ancestor, env: env) }
         }
-        let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).resolvingSymlinksInPath()
-        if FileManager.default.isExecutableFile(atPath: cwd.appendingPathComponent(".venv/bin/oxearth").path) {
-            return cwd
+        let cwd = currentDirectory.resolvingSymlinksInPath()
+        if hasVenvEngine(cwd) { return repoLaunchSpec(root: cwd, env: env) }
+        return repoLaunchSpec(root: dataDirectory, env: env)
+    }
+
+    nonisolated private static func repoLaunchSpec(root: URL, env: [String: String]) -> BrainLaunchSpec {
+        let venvBin = root.appendingPathComponent(".venv/bin", isDirectory: true)
+        return BrainLaunchSpec(
+            executable: venvBin.appendingPathComponent("oxearth"),
+            arguments: ["serve", "--port", "0", "--flows-dir", root.appendingPathComponent("flows").path, "--exit-on-eof"],
+            workingDirectory: root,
+            extraEnv: ["PATH": prefixedPath("\(venvBin.path):/opt/homebrew/bin:/usr/local/bin", env: env)]
+        )
+    }
+
+    nonisolated private static func prefixedPath(_ prefix: String, env: [String: String]) -> String {
+        let current = env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
+        return current.isEmpty ? prefix : "\(prefix):\(current)"
+    }
+
+    /// Creates the Brain's working and flows directories (owner-only) when they do not exist yet.
+    nonisolated public static func prepareLaunchDirectories(for spec: BrainLaunchSpec, fileManager: FileManager = .default) throws {
+        let ownerOnly: [FileAttributeKey: Any] = [.posixPermissions: 0o700]
+        for directory in [spec.workingDirectory, spec.flowsDirectory].compactMap({ $0 })
+        where !fileManager.fileExists(atPath: directory.path) {
+            try fileManager.createDirectory(at: directory, withIntermediateDirectories: true, attributes: ownerOnly)
         }
-        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".oxearth")
     }
 
     private func scheduleProcessRestart(reason: String) {
@@ -693,10 +770,15 @@ public final class BrainBridge: ObservableObject {
         lastWSURL = nil
         wsReconnectAttempt = 0
 
-        let root = resolveRepoRoot()
-        let exe = root.appendingPathComponent(".venv/bin/oxearth")
-        guard FileManager.default.isExecutableFile(atPath: exe.path) else {
-            statusText = "OxEarth engine not found at \(exe.path)"
+        let spec = Self.resolveBrainLaunchSpec()
+        guard FileManager.default.isExecutableFile(atPath: spec.executable.path) else {
+            statusText = "OxEarth engine not found at \(spec.executable.path)"
+            return
+        }
+        do {
+            try Self.prepareLaunchDirectories(for: spec)
+        } catch {
+            statusText = "Couldn't create the OxEarth data folder: \(error.localizedDescription)"
             return
         }
 
@@ -704,14 +786,12 @@ public final class BrainBridge: ObservableObject {
         self.ownerToken = token
 
         let proc = Process()
-        proc.executableURL = exe
-        proc.currentDirectoryURL = root
-        proc.arguments = ["serve", "--port", "0", "--flows-dir", root.appendingPathComponent("flows").path, "--exit-on-eof"]
+        proc.executableURL = spec.executable
+        proc.currentDirectoryURL = spec.workingDirectory
+        proc.arguments = spec.arguments
 
         var env = ProcessInfo.processInfo.environment
-        let prefixPath = "\(root.path)/.venv/bin:/opt/homebrew/bin:/usr/local/bin"
-        let currentPath = env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
-        env["PATH"] = currentPath.isEmpty ? prefixPath : "\(prefixPath):\(currentPath)"
+        env.merge(spec.extraEnv) { _, resolved in resolved }
         env["OXEARTH_OWNER_TOKEN"] = token
         if let kcKey = KeychainStore.load(account: "LLM_API_KEY"), !kcKey.isEmpty {
             env["LLM_API_KEY"] = kcKey

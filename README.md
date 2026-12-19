@@ -5,7 +5,9 @@
 
 OxEarth is an MIT-licensed Mac menu-bar app that runs desktop and browser tasks from typed or spoken instructions. Use an Accessibility action or a browser control without moving the pointer, or switch to Guide mode and do each step yourself.
 
-**[Download for Mac (.dmg)](https://github.com/RohitYajee8076/oxearth/releases/download/v0.3.0/OxEarth-0.3.0-arm64.dmg)** · [Release notes](CHANGELOG.md#030---2026-12-18) · [Security](SECURITY.md)
+[![CI](https://github.com/RohitYajee8076/oxearth/actions/workflows/ci.yml/badge.svg)](https://github.com/RohitYajee8076/oxearth/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-16805B.svg)](LICENSE) [![macOS 14+ Apple Silicon](https://img.shields.io/badge/macOS-14%2B%20Apple%20Silicon-111214.svg)](https://github.com/RohitYajee8076/oxearth/releases/latest)
+
+**[Download for Mac (.dmg · 65 MB standalone)](https://github.com/RohitYajee8076/oxearth/releases/latest/download/OxEarth-0.3.0-arm64.dmg)** · [Live site](https://rohityajee8076.github.io/oxearth/) · [Release notes](CHANGELOG.md#030---2026-12-18) · [Security](SECURITY.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/oxearth-hero-dark.png">
@@ -14,14 +16,19 @@ OxEarth is an MIT-licensed Mac menu-bar app that runs desktop and browser tasks 
 
 ## Install
 
-The app requires an Apple Silicon Mac with macOS 14 or later. Once the release assets are published, open `OxEarth-0.3.0-arm64.dmg` and drag OxEarth into Applications. The disk image contains the Mac app, not the Python engine. Install the engine before opening the app:
+Requires an Apple Silicon Mac running macOS 14 or later.
+
+1. Download **[OxEarth-0.3.0-arm64.dmg](https://github.com/RohitYajee8076/oxearth/releases/latest/download/OxEarth-0.3.0-arm64.dmg)** (~65 MB) and drag **OxEarth** into **Applications**. The disk image bundles a self-contained Python engine — no Terminal setup or separate Python install is needed.
+2. Because this release is ad-hoc signed (not yet Apple Developer ID notarized), right-click **OxEarth.app** → **Open** (or allow it once under **System Settings → Privacy & Security → Open Anyway**) on first launch.
+
+### Optional CLI installer (macOS, Linux, Windows)
 
 ```sh
-curl -fsSLo oxearth-install.sh https://oxearth.dev/install.sh
+curl -fsSLo oxearth-install.sh https://rohityajee8076.github.io/oxearth/install.sh
 OXEARTH_VERSION=0.3.0 sh ./oxearth-install.sh
 ```
 
-The installer needs Python 3.9 or later. It checks the release wheel against `SHA256SUMS` and installs the CLI and engine in `~/.oxearth/.venv`, without `sudo`. The CLI also runs on Windows and Linux; the menu-bar app is Mac-only.
+The CLI installer requires Python 3.9 or later, checks the release wheel against `SHA256SUMS`, and installs `oxearth` into `~/.oxearth/.venv` without `sudo`.
 
 In the app, choose a model under **Settings → Models & Providers**. Grant Accessibility for native actions and Screen Recording for screen context and watches. Microphone and Speech Recognition are optional; skip both if you only type.
 

@@ -634,4 +634,90 @@ struct OxEarthClientTests {
         InjectedInputTracker.shared.finishInjecting()
         #expect(InjectedInputTracker.shared.isInjectingOrRecent())
     }
+
+    private func resolveBrain(
+        env: [String: String] = [:],
+        installed: Set<String>,
+        resources: String? = "/Applications/OxEarth.app/Contents/Resources",
+        bundlePath: String = "/Applications/OxEarth.app",
+        plistRoot: String? = nil
+    ) -> BrainLaunchSpec {
+        BrainBridge.resolveBrainLaunchSpec(
+            env: env.merging(["PATH": "/usr/bin:/bin"]) { given, _ in given },
+            bundleResourceURL: resources.map { URL(fileURLWithPath: $0, isDirectory: true) },
+            bundlePath: bundlePath,
+            infoDictionary: plistRoot.map { ["OxEarthRepoRoot": $0] },
+            currentDirectory: URL(fileURLWithPath: "/Users/dev/work", isDirectory: true),
+            homeDirectory: URL(fileURLWithPath: "/Users/dev", isDirectory: true),
+            isExecutable: { installed.contains($0) }
+        )
+    }
+
+    @Test("Brain launch priority: OXEARTH_REPO_ROOT > bundled standalone Python > dev checkout > ~/.oxearth")
+    func brainLaunchResolutionPriority() {
+        let bundledPython = "/Applications/OxEarth.app/Contents/Resources/brain/python/bin/python3"
+        let override = "/Users/dev/oxearth/.venv/bin/oxearth"
+        let devEngines: Set<String> = [
+            "/Users/dev/plist-root/.venv/bin/oxearth",
+            "/Users/dev/checkout/.venv/bin/oxearth",
+            "/Users/dev/work/.venv/bin/oxearth",
+        ]
+
+        // The explicit override beats a bundled brain, and its flows stay in the checkout.
+        let overridden = resolveBrain(env: ["OXEARTH_REPO_ROOT": "/Users/dev/oxearth"], installed: [bundledPython, override])
+        #expect(overridden.executable.path == override)
+        #expect(overridden.arguments == ["serve", "--port", "0", "--flows-dir", "/Users/dev/oxearth/flows", "--exit-on-eof"])
+        #expect(overridden.workingDirectory.path == "/Users/dev/oxearth")
+        #expect(overridden.extraEnv["PATH"] == "/Users/dev/oxearth/.venv/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin")
+
+        // A bundled brain beats every development location.
+        let bundled = resolveBrain(installed: devEngines.union([bundledPython]), plistRoot: "/Users/dev/plist-root")
+        #expect(bundled.executable.path == bundledPython)
+
+        // Without a runnable bundled Python the dev locations apply in order: plist, ancestor, cwd, ~/.oxearth.
+        let devBundlePath = "/Users/dev/checkout/app/build/OxEarth.app"
+        func devRoot(_ installed: Set<String>, plistRoot: String? = nil) -> String {
+            resolveBrain(installed: installed, resources: devBundlePath + "/Contents/Resources",
+                         bundlePath: devBundlePath, plistRoot: plistRoot).workingDirectory.path
+        }
+        #expect(devRoot(devEngines, plistRoot: "/Users/dev/plist-root") == "/Users/dev/plist-root")
+        #expect(devRoot(devEngines) == "/Users/dev/checkout")
+        #expect(devRoot(["/Users/dev/work/.venv/bin/oxearth"]) == "/Users/dev/work")
+        let fallback = resolveBrain(installed: [])
+        #expect(fallback.executable.path == "/Users/dev/.oxearth/.venv/bin/oxearth")
+        #expect(fallback.workingDirectory.path == "/Users/dev/.oxearth")
+    }
+
+    @Test("Bundled brain runs isolated Python from the app with its own site-packages and a private flows folder")
+    func bundledBrainLaunchSpec() throws {
+        let brain = "/Applications/OxEarth.app/Contents/Resources/brain"
+        let spec = resolveBrain(env: ["PATH": ""], installed: ["\(brain)/python/bin/python3"])
+
+        #expect(spec.executable.path == "\(brain)/python/bin/python3")
+        #expect(spec.arguments == ["-I", "-m", "oxearth", "serve", "--port", "0",
+                                   "--flows-dir", "/Users/dev/.oxearth/flows", "--exit-on-eof"])
+        #expect(spec.workingDirectory.path == "/Users/dev/.oxearth")
+        #expect(spec.flowsDirectory?.path == "/Users/dev/.oxearth/flows")
+        #expect(spec.extraEnv == [
+            "PATH": "/opt/homebrew/bin:/usr/local/bin",
+            "PYTHONHOME": "\(brain)/python",
+            "PYTHONPATH": "\(brain)/site-packages",
+            "PYTHONDONTWRITEBYTECODE": "1",
+        ])
+
+        let home = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent(".build/brain-launch-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let local = BrainLaunchSpec(
+            executable: spec.executable,
+            arguments: ["serve", "--flows-dir", home.appendingPathComponent(".oxearth/flows").path],
+            workingDirectory: home.appendingPathComponent(".oxearth"),
+            extraEnv: [:]
+        )
+        try BrainBridge.prepareLaunchDirectories(for: local)
+        for dir in [local.workingDirectory, try #require(local.flowsDirectory)] {
+            let mode = try FileManager.default.attributesOfItem(atPath: dir.path)[.posixPermissions] as? NSNumber
+            #expect(mode?.intValue == 0o700)
+        }
+    }
 }

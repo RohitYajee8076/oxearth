@@ -3,7 +3,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 [[ $(uname -s) == Darwin ]] || { echo "DMG packaging requires macOS." >&2; exit 2; }
-version=0.3.0
+brain=scripts/bundle_brain.py
+version=$(python3 "$brain" version)
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Unexpected pyproject.toml version: $version" >&2; exit 2; }
 name="OxEarth-$version-arm64.dmg"
 mkdir -p build dist
 umask 077
@@ -22,14 +24,18 @@ lipo "$app/Contents/MacOS/OxEarthApp" -verify_arch arm64
 plist="$app/Contents/Info.plist"
 install -m 644 app/Resources/Info.plist "$plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $version" "$plist"
-/usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 3' "$plist"
+IFS=. read -r major minor patch <<<"$version"
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $((major * 10000 + minor * 100 + patch))" "$plist"
 plutil -lint "$plist" >/dev/null
 printf 'APPL????' > "$app/Contents/PkgInfo"
 swift app/scripts/gen-icon.swift "$work/AppIcon.iconset"
 iconutil -c icns "$work/AppIcon.iconset" -o "$app/Contents/Resources/AppIcon.icns"
 chmod 644 "$app/Contents/PkgInfo" "$app/Contents/Resources/AppIcon.icns"
-codesign --force --options runtime --timestamp=none --entitlements app/Resources/OxEarth.entitlements \
-    --sign "${OXEARTH_DMG_SIGN_IDENTITY:--}" "$app"
+
+# Standalone engine: relocatable arm64 CPython + OxEarth, audited for leaked paths, then signed inside-out.
+python3 "$brain" stage "$app"
+python3 "$brain" leaks "$app"
+python3 "$brain" sign "$app" --entitlements app/Resources/OxEarth.entitlements
 codesign --verify --deep --strict "$app"
 ln -s /Applications "$work/volume/Applications"
 
