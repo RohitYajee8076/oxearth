@@ -19,7 +19,7 @@ OxEarth is an MIT-licensed Mac menu-bar app that runs desktop and browser tasks 
 Requires an Apple Silicon Mac running macOS 14 or later.
 
 1. Download **[OxEarth-0.3.0-arm64.dmg](https://github.com/RohitYajee8076/oxearth/releases/latest/download/OxEarth-0.3.0-arm64.dmg)** (~65 MB) and drag **OxEarth** into **Applications**. The disk image bundles a self-contained Python engine — no Terminal setup or separate Python install is needed.
-2. Because this release is ad-hoc signed (not yet Apple Developer ID notarized), right-click **OxEarth.app** → **Open** (or allow it once under **System Settings → Privacy & Security → Open Anyway**) on first launch.
+2. Because this release is currently ad-hoc signed (not yet Apple Developer ID notarized), macOS 15+ Gatekeeper will block first launch until you allow it once under **System Settings → Privacy & Security → Open Anyway**.
 
 ### Optional CLI installer (macOS, Linux, Windows)
 
