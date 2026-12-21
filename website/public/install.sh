@@ -1,6 +1,6 @@
 #!/bin/sh
 # OxEarth CLI Installer (v0.3.0) — verifies SHA-256 checksums before installing anything; never escalates privileges.
-# This installs the `oxearth` command-line tool. For the Mac app, download the .dmg from https://oxearth.dev/.
+# This installs the `oxearth` command-line tool. For the Mac app, download the .dmg from https://rohityajee8076.github.io/oxearth/.
 # Env overrides for testing/custom installs: OXEARTH_RELEASE_URL, OXEARTH_INSTALL_DIR, OXEARTH_VERSION
 set -eu
 

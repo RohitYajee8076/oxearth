@@ -222,7 +222,7 @@ Commands:
 - stroke X1 Y1 X2 Y2 X3 Y3 ...  (smooth multi-point curve/shape in ONE line, up to 120 pts)
 - hold shift|cmd|alt|ctrl|space | hold mouse [left|right|middle] | release KEY|mouse|all
 - type "text" submit | press cmd+l | scroll down | scroll up | scroll 0 -8 | scroll X Y DX DY | wait 1500
-  (Scroll sign: DY < 0 scrolls DOWN toward the bottom, e.g. `scroll 0 -8`; DY > 0 scrolls UP toward the top! Or use `scroll down`, `scroll up`, `press pagedown`, `press pageup`.)
+  (Scroll units & sign: DX/DY are scroll LINES, never pixels — e.g. `scroll 0 -6` half-page down, `scroll 0 -12` full-page down, `DY > 0` up; never emit pixel numbers like `-400` or `1500`.)
 - box X Y W H "label" | circle X Y R "label" | ellipse X Y W H "label" | arrow X1 Y1 X2 Y2 "label" | step K X Y "label" | label X Y "text" | erase @id | clear
 - cdp goto "https://..." | cdp read | cdp fill "target" "text" submit | cdp click "target"
 - mcp system.list_chrome_profiles {} | mcp system.list_installed_apps {} | mcp system.current_time {}
@@ -235,10 +235,27 @@ Execution Rules:
 4. STAY IN ONE BROWSER: Keep all web steps in the same browser (`chrome url="..."` or `press cmd+l` + `type "https://..." submit`). Never bounce between two browsers and never re-open a URL already loaded in `active_url`.
 5. MULTI-STEP CHECKLIST: For multi-part or multi-app goals, start Turn 1 with `task add "..."` for each sub-goal and mark `task done ID` as you finish — never repeat completed work. Keep verified code/facts in `note "..."`.
 6. FAST & ACCURATE TURNS: Use keyboard shortcuts inside apps (`cmd+l`, `cmd+t`, `cmd+n`, `cmd+a`, `cmd+shift+/`) instead of clicking the menu bar. Emit 4–6 confident UI commands per turn (or full batched `stroke`/`drag` sets for drawings), and end the turn after opening an app or loading a new page so you inspect the fresh screenshot first.
-7. DRAWING ON ANY CANVAS: Select the app's pen, brush, line, shape, or text tool, then emit batched `stroke` (smooth curves) and `drag` (lines, rectangles, arrows) lines in ONE turn (`hold shift` + `drag` + `release shift` for exact squares/circles). Never draw by emitting dozens of single `click` dots.
+7. DRAWING ON ANY CANVAS: Select the app's shape/rectangle/arrow/line tool and use `drag` for clean boxes and arrows (reserve `stroke` for freehand curves — never draw architecture boxes as lumpy freehand strokes). When labeling shapes with a canvas Text tool, commit/exit the active text box (`press escape` or click Select) before clicking the next box so labels never concatenate together. Never draw by emitting dozens of single `click` dots.
 8. RECOVER WHEN STUCK: If a step reports `no_visible_change: true`, that click/scroll/key had no effect — pick a different control, flip scroll sign (`DY < 0` = down), use `press pagedown`, or `inspect X Y W H` to zoom in. Never call `done` until the latest screenshot/readback confirms the goal is complete.
 9. GUIDE MODE: In `guide` mode, emit one `draw highlight #N "instruction"` on a visible AX element and end the turn. Never guess targets.
 """
+
+
+def _requested_browser_from_goal(goal: str) -> str:
+    low = goal.lower()
+    if re.search(r"\b(?:mozilla\s+)?firefox\b", low):
+        return "Firefox"
+    if re.search(r"\b(?:google\s+)?chrome\b", low):
+        return "Google Chrome"
+    if re.search(r"\bsafari\b", low):
+        return "Safari"
+    if re.search(r"\bbrave(?:\s+browser)?\b", low):
+        return "Brave Browser"
+    if re.search(r"\b(?:microsoft\s+edge|edge\s+browser|(?:in|on|open|using)\s+edge)\b", low):
+        return "Microsoft Edge"
+    if re.search(r"\b(?:arc\s+browser|(?:in|on|open|using)\s+arc)\b", low):
+        return "Arc"
+    return ""
 
 
 def _image_geometry(frame: Dict[str, Any]) -> Tuple[float, float, float, float, float, float]:
@@ -271,6 +288,14 @@ def _format_compact_elements(elements: List[Any], frame: Dict[str, Any]) -> List
         name = str(element.get("name") or element.get("title") or element.get("label") or element.get("placeholder") or "")
         quoted = json.dumps(" ".join(name.split()), ensure_ascii=False)
         line = f'{element["id"]} {role} {quoted}'
+        raw_val = element.get("value")
+        if role in ("checkbox", "radiobutton") and raw_val is not None:
+            checked = str(raw_val).strip().lower() in ("1", "true", "yes", "on", "checked")
+            line += " [checked]" if checked else " [unchecked]"
+        elif role in ("popupbutton", "combobox", "textfield", "textarea") and raw_val is not None:
+            clean_val = " ".join(str(raw_val).split())[:32]
+            if clean_val:
+                line += f" val={json.dumps(clean_val, ensure_ascii=False)}"
         rect = element.get("frame")
         if isinstance(rect, dict):
             try:
@@ -1742,9 +1767,10 @@ class BrainSession:
         orbit_answer_card: str = ""
         pending_inspect: Optional[Dict[str, Any]] = None
         has_held_input: bool = False
-        orbit_browser_app: str = ""
+        orbit_browser_app: str = _requested_browser_from_goal(text)
         orbit_chrome_profile: Dict[str, str] = {}
         recent_opened_urls: List[Tuple[int, str]] = []
+        last_click_feedback: Optional[Dict[str, Any]] = None
         last_mut_seq = self.settle_ring.seq
         last_mut_hash = str(self.latest_frame.get("frame_hash") or "")
         last_mut_app = str(self.latest_frame.get("front_app") or "")
@@ -1839,6 +1865,8 @@ class BrainSession:
                 }
                 if active_inspect is not None:
                     snap["inspect_region"] = active_inspect["crop_rect"]
+                if last_click_feedback is not None:
+                    snap["last_click"] = last_click_feedback
                 if snap["front_app"]:
                     observed_apps.add(str(snap["front_app"]))
                 if snap["active_url"]:
@@ -2172,6 +2200,7 @@ class BrainSession:
                             if opened_low in ("google chrome", "chrome", "safari", "firefox", "microsoft edge", "edge", "brave", "arc"):
                                 orbit_browser_app = "Google Chrome" if opened_low in ("chrome", "google chrome") else str(args["app"])
 
+                        pending_open_url: Optional[str] = None
                         if command in ("open_url", "open_chrome") and args.get("url"):
                             norm_u = str(args["url"]).strip().rstrip("/").lower()
                             if any(t >= turn_idx - 2 and u == norm_u for t, u in recent_opened_urls):
@@ -2183,8 +2212,7 @@ class BrainSession:
                                     "hint": f"URL {args['url']} was already opened recently in {orbit_browser_app or 'the browser'} — interact with the page directly instead of re-opening it.",
                                 })
                                 continue
-                            recent_opened_urls.append((turn_idx, norm_u))
-                            del recent_opened_urls[:-8]
+                            pending_open_url = norm_u
 
                         # Reactive Pixel-Settle for `wait` — never sleep blindly when pixels already settled!
                         if command == "wait":
@@ -2238,6 +2266,9 @@ class BrainSession:
                             await self.orbits.record_step(orbit.orbit_id, step_rec)
                             if cdp_res.get("ok"):
                                 recorded_steps.append(flow_step)
+                                if command == "cdp_goto" and args.get("url"):
+                                    recent_opened_urls.append((turn_idx, str(args["url"]).strip().rstrip("/").lower()))
+                                    del recent_opened_urls[:-8]
                             history.append(
                                 {
                                     "step": step_counter,
@@ -2495,32 +2526,46 @@ class BrainSession:
                         v_val = res.get("verified_value")
                         if v_val is not None and self.redactor.redact(str(v_val)) != str(v_val):
                             orbit_touched_secret = True
+                        detail_low = str(res.get("detail") or "").lower()
+                        explicit_write_fail = command in {"ax_fill", "type_text"} and any(
+                            tok in detail_low for tok in ("mismatch", "field unchanged", "may not have landed")
+                        )
+                        if explicit_write_fail and v_val is None:
+                            no_visible_change = True
                         if command in {"ax_fill", "type_text"}:
-                            # Canvas / CodeMirror / Ace editors (Excalidraw, online compilers) do not expose text
-                            # via AXValue; accept real ScreenCaptureKit visual change when readback is unavailable.
-                            detail_low = str(res.get("detail") or "").lower()
-                            explicit_mismatch = "mismatch" in detail_low
+                            # Canvas / CodeMirror / Ace editors do not expose text via AXValue; accept
+                            # real visual change ONLY when readback did not explicitly warn of unchanged/mismatched text.
                             visual_canvas_ok = (
                                 command == "type_text"
-                                and not explicit_mismatch
+                                and not explicit_write_fail
                                 and (changed_after or (post_hash and post_hash not in {"no-ax", "secure-held"} and post_hash != pre_hash))
                             )
                             is_verified = bool(
-                                res.get("ok") and not no_visible_change
+                                res.get("ok") and not no_visible_change and not explicit_write_fail
                                 and (
                                     (res.get("verified") is not False and (res.get("verified") is True or (v_val is not None and str(v_val) == args.get("text"))))
                                     or visual_canvas_ok
                                 )
                             )
                         else:
+                            visual_nav_ok = (
+                                command in {"click", "double_click", "right_click", "scroll", "press_key"}
+                                and need_snapshot
+                                and (changed_after or (post_hash and post_hash not in {"no-ax", "secure-held"} and post_hash != pre_hash))
+                            )
                             is_verified = bool(
-                                res.get("ok") and not no_visible_change and res.get("verified") is not False
+                                res.get("ok") and not no_visible_change
                                 and (
-                                    res.get("verified") is True
-                                    or (not need_snapshot and command in _FAST_BATCH_COMMANDS)
-                                    or (v_val is not None and str(v_val) != "")
-                                    or changed_after
-                                    or (post_hash and post_hash not in {"no-ax", "secure-held"} and post_hash != pre_hash)
+                                    (
+                                        res.get("verified") is not False
+                                        and (
+                                            res.get("verified") is True
+                                            or (v_val is not None and str(v_val) != "")
+                                            or changed_after
+                                            or (post_hash and post_hash not in {"no-ax", "secure-held"} and post_hash != pre_hash)
+                                        )
+                                    )
+                                    or visual_nav_ok
                                 )
                             )
                         step_rec = OrbitStep(
@@ -2550,6 +2595,10 @@ class BrainSession:
                             turn_failed = True
                             break
 
+                        if pending_open_url is not None:
+                            recent_opened_urls.append((turn_idx, pending_open_url))
+                            del recent_opened_urls[:-8]
+
                         recorded_steps.append(step)
                         # A subsequent successful step supersedes any earlier recovered step error.
                         last_failure_detail = ""
@@ -2561,8 +2610,12 @@ class BrainSession:
                             "ok": True,
                             "verified": is_verified,
                             "verified_value": step_rec.verified_value,
+                            **({"detail": step_rec.detail} if explicit_write_fail else {}),
                         }
-                        if no_visible_change:
+                        if explicit_write_fail:
+                            hist_entry["no_visible_change"] = True
+                            hist_entry["hint"] = "Text did not land in the active field — verify focus or exit the previous text box (e.g. Escape) before typing again."
+                        elif no_visible_change:
                             hist_entry["no_visible_change"] = True
                             hist_entry["hint"] = "No visible screen change after this action — try another control or verify focus."
                         repeated_dead_click = (
@@ -2570,6 +2623,11 @@ class BrainSession:
                             and math.dist(click_point, last_dead_click) <= 16
                         )
                         if click_point is not None:
+                            last_click_feedback = {
+                                "x": round(click_point[0], 1),
+                                "y": round(click_point[1], 1),
+                                "no_visible_change": bool(no_visible_change),
+                            }
                             blocked_click = click_point if repeated_dead_click else None
                             last_dead_click = click_point if no_visible_change else None
                         if repeated_dead_click:
@@ -2581,7 +2639,23 @@ class BrainSession:
                         history.append(hist_entry)
                         if command == "inspect" and pending_inspect is not None:
                             break
-                        if repeated_dead_click or (command == "scroll" and dead_scrolls >= 2):
+                        peek_next = cmd_queue._queue[0] if not cmd_queue.empty() else None
+                        has_followup_action = (
+                            isinstance(peek_next, ParsedCommand)
+                            and not peek_next.done
+                            and peek_next.command not in ("done", "say")
+                        )
+                        followup_cmd = peek_next.command if has_followup_action else ""
+                        abort_stale_batch = (
+                            has_followup_action
+                            and (
+                                explicit_write_fail
+                                or (no_visible_change and command in ("type_text", "ax_fill", "ax_press"))
+                                or (no_visible_change and command in ("click", "double_click") and followup_cmd != "click")
+                                or (no_visible_change and command == "scroll" and followup_cmd != "scroll")
+                            )
+                        )
+                        if repeated_dead_click or (command == "scroll" and dead_scrolls >= 2) or abort_stale_batch:
                             break
                 finally:
                     if not producer.done():

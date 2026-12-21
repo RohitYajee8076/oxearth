@@ -287,11 +287,16 @@ public final class AXInspector {
         }
     }
 
-    /// Pure visibility filter: an element must be at least 4x4 pt and intersect a display (global top-left coordinates).
-    public static func isVisibleElementFrame(_ frame: RectBox, screenRects: [CGRect]) -> Bool {
+    /// Pure visibility filter: an element must be at least 4x4 pt, intersect a display, and stay inside any ancestor scroll/web clip rect.
+    public static func isVisibleElementFrame(_ frame: RectBox, screenRects: [CGRect], clipRect: CGRect? = nil) -> Bool {
         guard frame.w >= 4, frame.h >= 4 else { return false }
         let rect = CGRect(x: frame.x, y: frame.y, width: frame.w, height: frame.h)
-        return screenRects.contains { $0.intersects(rect) }
+        guard screenRects.contains(where: { $0.intersects(rect) }) else { return false }
+        if let clip = clipRect {
+            let center = CGPoint(x: rect.midX, y: rect.midY)
+            return clip.contains(center)
+        }
+        return true
     }
 
     /// Every display rect in the global top-left-origin space that Accessibility positions use.
@@ -390,22 +395,23 @@ public final class AXInspector {
         let screenRects = globalScreenRects()
 
         // Descendants of an `AXWebArea` are traversed first so page content is ALWAYS captured before the budget runs out.
-        var webQueue: [AXUIElement] = []
+        var webQueue: [(AXUIElement, CGRect?)] = []
         var webHead = 0
         var webResults = 0
-        var chromeQueue: [AXUIElement] = [axWin]
+        var chromeQueue: [(AXUIElement, CGRect?)] = [(axWin, nil)]
         var chromeHead = 0
 
         while visited < maxNodes && results.count < maxElements {
             if webResults >= webElementCap { webHead = webQueue.count }
             let node: AXUIElement
+            let clipRect: CGRect?
             let inWeb: Bool
             if webHead < webQueue.count {
-                node = webQueue[webHead]
+                (node, clipRect) = webQueue[webHead]
                 webHead += 1
                 inWeb = true
             } else if chromeHead < chromeQueue.count {
-                node = chromeQueue[chromeHead]
+                (node, clipRect) = chromeQueue[chromeHead]
                 chromeHead += 1
                 inWeb = false
             } else {
@@ -418,6 +424,12 @@ public final class AXInspector {
 
             if role == "AXWebArea" && activeURL.isEmpty {
                 if let urlStr = urlAttr(node) { activeURL = urlStr }
+            }
+
+            var childClip = clipRect
+            if role == "AXScrollArea" || role == "AXWebArea", let cbox = rectAttr(node), cbox.w >= 4, cbox.h >= 4 {
+                let cRect = CGRect(x: cbox.x, y: cbox.y, width: cbox.w, height: cbox.h)
+                childClip = clipRect.map { $0.intersection(cRect) } ?? cRect
             }
 
             if interactiveRoles.contains(role) {
@@ -434,15 +446,19 @@ public final class AXInspector {
                     .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
 
                 let isInput = role == "AXTextField" || role == "AXSearchField" || role == "AXTextArea" || role == "AXComboBox"
+                let exposeStateVal = (role == "AXCheckBox" || role == "AXRadioButton" || role == "AXSwitch" || role == "AXPopUpButton") && !valStr.isEmpty
 
                 if !bestName.isEmpty || isInput {
                     let box = rectAttr(node)
-                    // Drop invisible, zero-area, and off-screen elements; a missing frame is only tolerated for inputs.
-                    let usable = box.map { isVisibleElementFrame($0, screenRects: screenRects) } ?? isInput
+                    // Drop invisible, zero-area, off-screen, and scroll-clipped elements; missing frame is tolerated only for inputs.
+                    let usable = box.map { isVisibleElementFrame($0, screenRects: screenRects, clipRect: clipRect) } ?? isInput
                     if usable {
                         let id = "#\(results.count + 1)"
                         let labelOut = String(bestName.prefix(80))
-                        results.append(AXElementSnapshot(id: id, role: role, name: labelOut, title: String(title.prefix(80)), frame: box))
+                        results.append(AXElementSnapshot(
+                            id: id, role: role, name: labelOut, title: String(title.prefix(80)),
+                            frame: box, value: exposeStateVal ? String(valStr.prefix(32)) : nil
+                        ))
                         refs[id] = node
                         if inWeb { webResults += 1 }
                     }
@@ -454,10 +470,11 @@ public final class AXInspector {
             var childrenRef: CFTypeRef?
             if AXUIElementCopyAttributeValue(node, kAXChildrenAttribute as CFString, &childrenRef) == .success,
                let children = childrenRef as? [AXUIElement] {
+                let pairs = children.prefix(maxChildrenPerNode).map { ($0, childClip) }
                 if inWeb || role == "AXWebArea" {
-                    webQueue.append(contentsOf: children.prefix(maxChildrenPerNode))
+                    webQueue.append(contentsOf: pairs)
                 } else {
-                    chromeQueue.append(contentsOf: children.prefix(maxChildrenPerNode))
+                    chromeQueue.append(contentsOf: pairs)
                 }
             }
         }

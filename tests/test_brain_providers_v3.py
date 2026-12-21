@@ -504,3 +504,119 @@ def test_attached_cdp_can_navigate_without_brand_routing(brain, monkeypatch):
         assert session.llm.calls[0][0]["cdp_attached"]
 
     asyncio.run(run())
+
+
+def test_honest_verification_stale_batch_abort_url_retry_and_sticky_browser(brain, monkeypatch):
+    from oxearth.decide import completion_problem, mutation_evidence
+    from oxearth.server.ws_brain import _requested_browser_from_goal
+
+    assert _requested_browser_from_goal("Open sketchpad on Mozilla Firefox") == "Firefox"
+    assert _requested_browser_from_goal("Draw an arc and an edge case diagram") == ""
+    assert len(mutation_evidence([{"command": "scroll", "ok": True}])) == 1
+    assert completion_problem(
+        "Type Users into box",
+        "Typed Users",
+        [{"command": "type_text", "ok": True, "verified": True, "detail": "Typed 5 chars · field unchanged, text may not have landed"}],
+    )
+
+    session, sent = brain
+    dispatched = []
+
+    async def dispatch(*, command, args, need_snapshot=True, **_kwargs):
+        dispatched.append((command, dict(args), need_snapshot))
+        if command == "open_url" and len([d for d in dispatched if d[0] == "open_url"]) == 1:
+            return {"ok": False, "detail": "Browser busy"}
+        if command == "open_url":
+            return {"ok": True, "verified": True, "detail": "Opened"}
+        if command == "stroke":
+            return {"ok": True, "verified": False, "detail": "Stroked"}
+        if command == "click" and len([d for d in dispatched if d[0] == "click"]) == 1:
+            return {"ok": True, "verified": False, "no_visible_change": True, "detail": "Clicked"}
+        if command == "type_text" and len([d for d in dispatched if d[0] == "type_text"]) == 1:
+            session._accept_frame({"frame_hash": "hash-changed-after-unchanged-write"})
+            return {"ok": True, "verified": False, "detail": "Typed 5 chars · field unchanged, text may not have landed", "snapshot": session.latest_frame}
+        return {"ok": True, "verified": True, "verified_value": args.get("text", "ok"), "detail": "Verified"}
+
+    async def settle(**_kwargs):
+        return True, 1
+
+    async def run():
+        session._accept_frame({
+            "frame_hash": "initial", "screen_width": 1000, "screen_height": 800,
+            "image_width": 1000, "image_height": 800,
+        })
+        monkeypatch.setattr(session, "_dispatch_to_client", dispatch)
+        monkeypatch.setattr(session.settle_ring, "wait_for_change", settle)
+        session.llm = Planner([
+            # Turn 1: open_url fails -> MUST NOT poison recent_opened_urls, and MUST stick to Firefox!
+            ['url "https://8.8.8.8/pad"'],
+            # Turn 2: retry same URL succeeds; stroke batch stays verified=False; dead click aborts queued type_text!
+            ['url "https://8.8.8.8/pad"', 'stroke 10 10 50 10 50 50', 'click 23 286', 'type "SHOULD_NOT_RUN"'],
+            # Turn 3: unchanged write stays verified=False despite frame_hash change; aborts queued second write!
+            ['type "Users"', 'type "API GW"'],
+            # Turn 4: clean write + done
+            ['type "Users"', 'done "Done"'],
+        ])
+        done = await run_orbit(session, sent, "Open sketchpad on Mozilla Firefox and draw")
+        assert done["ok"]
+        open_urls = [a for c, a, _ in dispatched if c == "open_url"]
+        assert len(open_urls) == 2 and all(a.get("app") == "Firefox" for a in open_urls)
+        typed_texts = [a.get("text") for c, a, _ in dispatched if c == "type_text"]
+        assert "SHOULD_NOT_RUN" not in typed_texts
+        assert "API GW" not in typed_texts
+        orbit = session.orbits.get_orbit(done["orbit_id"])
+        stroke_step = next(s for s in orbit.steps if s.command == "stroke")
+        assert stroke_step.verified is False
+        unchanged_write = next(s for s in orbit.steps if s.command == "type_text" and "field unchanged" in s.detail)
+        assert unchanged_write.verified is False
+        turn3_snap = session.llm.calls[2][0]["untrusted_snapshot"]
+        assert turn3_snap["last_click"] == {"x": 23.0, "y": 286.0, "no_visible_change": True}
+
+    asyncio.run(run())
+
+
+def test_scroll_delta_normalization_compact_element_values_and_visual_scroll_verify(brain, monkeypatch):
+    from oxearth.grammar import parse_command_line
+    from oxearth.server.ws_brain import _format_compact_elements
+
+    # Pixel-scale scroll deltas (-400, +3000) normalize cleanly to bounded line deltas!
+    p_px = parse_command_line("scroll 640 300 0 -400")
+    assert p_px is not None and -16 <= p_px.args["dy"] <= -4
+    p_big = parse_command_line("scroll 0 3000")
+    assert p_big is not None and p_big.args["dy"] == 16
+    p_norm = parse_command_line("scroll 0 -8")
+    assert p_norm is not None and p_norm.args["dy"] == -8
+
+    # Compact AX elements expose checkbox checked state and control current value!
+    formatted = _format_compact_elements(
+        [
+            {"id": "#1", "role": "AXCheckBox", "name": "Policy Guard", "value": "1", "frame": {"x": 10, "y": 10, "w": 20, "h": 20}},
+            {"id": "#2", "role": "AXCheckBox", "name": "MFA", "value": "0", "frame": {"x": 10, "y": 40, "w": 20, "h": 20}},
+            {"id": "#3", "role": "AXPopUpButton", "name": "Priority", "value": "High", "frame": {"x": 10, "y": 80, "w": 80, "h": 24}},
+        ],
+        {"screen_width": 1000, "screen_height": 800, "image_width": 1000, "image_height": 800},
+    )
+    assert "[checked]" in formatted[0] and "[unchecked]" in formatted[1] and 'val="High"' in formatted[2]
+
+    # Native scroll returning verified=False with a real frame_hash change is visually verified!
+    session, sent = brain
+    async def dispatch(*, command, **_kwargs):
+        session._accept_frame({"frame_hash": "after-scroll-hash"})
+        return {"ok": True, "verified": False, "detail": "Scrolled", "snapshot": session.latest_frame}
+
+    async def settle(**_kwargs):
+        return True, 1
+
+    async def run():
+        session._accept_frame({"frame_hash": "before-scroll-hash"})
+        monkeypatch.setattr(session, "_dispatch_to_client", dispatch)
+        monkeypatch.setattr(session.settle_ring, "wait_for_change", settle)
+        session.llm = Planner([["scroll 0 -8", 'done "Scrolled down"']])
+        done = await run_orbit(session, sent, "Scroll down the page")
+        assert done["ok"]
+        orb = session.orbits.get_orbit(done["orbit_id"])
+        assert orb is not None and orb.steps[0].verified is True
+
+    asyncio.run(run())
+
+

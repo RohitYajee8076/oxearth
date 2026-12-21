@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://oxearth.dev/sitemap.xml
+Sitemap: https://rohityajee8076.github.io/oxearth/sitemap.xml

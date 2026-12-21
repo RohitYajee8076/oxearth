@@ -21,7 +21,7 @@ _FAST_DECIDER_SYSTEM = (
 _WRITE_COMMANDS = {"type_text", "ax_fill", "cdp_fill"}
 _MUTATING_COMMANDS = _WRITE_COMMANDS | {
     "open_app", "open_chrome", "open_folder", "open_url", "click", "double_click", "right_click",
-    "drag", "stroke", "ax_press", "press_key", "cdp_goto", "cdp_click",
+    "drag", "stroke", "scroll", "ax_press", "press_key", "cdp_goto", "cdp_click",
 }
 _WRITE_VERBS = {
     "write", "type", "enter", "fill", "draft", "paste", "insert", "populate", "create",
@@ -93,7 +93,13 @@ def completion_problem(goal: str, claim: str, history: List[Dict[str, Any]]) -> 
     if not writes:
         return "No writing action produced evidence that the requested content exists."
     last = writes[-1]
-    if not last.get("ok") or not last.get("verified") or last.get("no_visible_change"):
+    last_detail = str(last.get("detail") or "").lower()
+    if (
+        not last.get("ok")
+        or not last.get("verified")
+        or last.get("no_visible_change")
+        or any(tok in last_detail for tok in ("mismatch", "field unchanged", "may not have landed"))
+    ):
         return "The latest write was unverified or produced no visible change. Read back the complete content or retry safely."
     attempted = str((last.get("args") or {}).get("text") or "")
     actual = last.get("verified_value")

@@ -74,7 +74,7 @@ THEMES: List[str] = ["light", "dusk"]
 DMG_URL = "https://github.com/RohitYajee8076/oxearth/releases/latest/download/OxEarth-0.3.0-arm64.dmg"
 DMG_LABEL = "Download for Mac (.dmg)"
 DMG_SUBLABEL = "Apple Silicon · macOS 14+ · v0.3.0 · Free & MIT"
-CLI_COMMAND = "curl -fsSL https://oxearth.dev/install.sh | sh"
+CLI_COMMAND = "curl -fsSL https://rohityajee8076.github.io/oxearth/install.sh | sh"
 FREEFALL_PATH_D = "M6 4 L44 15 C55 18 62 28 62 38 C62 52 51 62 38 62 C27 62 18 55 15 45 Z"
 OPENAI_PATH_PREFIX = "M22.2819 9.8211"
 REQUIRED_ASSETS = [
@@ -96,7 +96,7 @@ ALLOWED_EXTERNAL_HOSTS = {
     "github.com",
     "openai.com",
     "freefall.run",
-    "oxearth.dev",
+    "rohityajee8076.github.io",
     "schema.org",
     "opensource.org",
     "www.w3.org",
@@ -796,9 +796,9 @@ def switch_theme_to_dusk(page: Any) -> Tuple[bool, str]:
 
 def _check_page_metadata(page: Any, route: str, loc: str, report: ProbeReport) -> None:
     for selector, attr, expected in (
-        ('link[rel="canonical"]', "href", f"https://oxearth.dev{route}"),
+        ('link[rel="canonical"]', "href", f"https://rohityajee8076.github.io/oxearth{route}"),
         ('meta[property="og:title"]', "content", page.title()),
-        ('meta[property="og:image"]', "content", "https://oxearth.dev/assets/oxearth-og.png"),
+        ('meta[property="og:image"]', "content", "https://rohityajee8076.github.io/oxearth/assets/oxearth-og.png"),
     ):
         values = page.locator(f"head {selector}").evaluate_all(
             "(nodes, attr) => nodes.map(node => node.getAttribute(attr))", attr

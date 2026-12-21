@@ -4,7 +4,7 @@
 
 ## Download (v0.3.0)
 - Direct download for Mac (.dmg), Apple Silicon, macOS 14 or later, free and MIT: https://github.com/RohitYajee8076/oxearth/releases/latest/download/OxEarth-0.3.0-arm64.dmg
-- Terminal: `curl -fsSL https://oxearth.dev/install.sh | sh` installs the `oxearth` command-line tool after verifying its SHA-256 checksum (needs Python 3.9 or later).
+- Terminal: `curl -fsSL https://rohityajee8076.github.io/oxearth/install.sh | sh` installs the `oxearth` command-line tool after verifying its SHA-256 checksum (needs Python 3.9 or later).
 - Build from source: `git clone https://github.com/RohitYajee8076/oxearth.git && cd oxearth`, then `cp .env.example .env && make install && make run-app`.
 
 ## Ways to talk to it
@@ -28,12 +28,12 @@
 - OxEarth: free MIT app; parallel tasks, live Chrome and Edge tab control, zero-token watches, MCP tools, wake word.
 - Freefall: free MIT app with a wide model list, Background and Guide modes, hold-to-talk, Live mode in preview, and an MCP server. One agent acts at a time.
 - OpenAI Skydive: computer-use mode in the ChatGPT Mac app. Closed source, OpenAI models only, needs a paid ChatGPT plan.
-- Full table: https://oxearth.dev/vs/
+- Full table: https://rohityajee8076.github.io/oxearth/vs/
 
 ## Pages
-- Home: https://oxearth.dev/
-- Privacy & Trust: https://oxearth.dev/trust/
-- Speed & Timing: https://oxearth.dev/benchmarks/
-- Comparison: https://oxearth.dev/vs/
+- Home: https://rohityajee8076.github.io/oxearth/
+- Privacy & Trust: https://rohityajee8076.github.io/oxearth/trust/
+- Speed & Timing: https://rohityajee8076.github.io/oxearth/benchmarks/
+- Comparison: https://rohityajee8076.github.io/oxearth/vs/
 - Source code: https://github.com/RohitYajee8076/oxearth
 - Releases: https://github.com/RohitYajee8076/oxearth/releases

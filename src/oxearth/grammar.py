@@ -200,6 +200,16 @@ def _extract_quoted_or_tail(rest: str) -> Optional[Tuple[str, str]]:
     return None
 
 
+def _normalize_scroll_delta(val: int) -> int:
+    if val == 0:
+        return 0
+    # Models occasionally emit pixel-scale deltas (-400, +1500) instead of scroll lines (-6, -12).
+    if abs(val) > 24:
+        scaled = max(4, min(16, round(abs(val) / 60.0)))
+        return -scaled if val < 0 else scaled
+    return max(-20, min(20, val))
+
+
 def parse_command_line(raw: str) -> Optional[ParsedCommand]:
     """Parse one compact OxEarth v2 command line (or NDJSON object); return None for prose/fences."""
     if "\n" in raw or "\r" in raw.rstrip("\r"):
@@ -548,6 +558,8 @@ def parse_command_line(raw: str) -> Optional[ParsedCommand]:
             values = [_try_int(token) for token in toks]
             if all(value is not None for value in values):
                 args = dict(zip(("x", "y", "dx", "dy") if len(toks) == 4 else ("dx", "dy"), values))
+                args["dx"] = _normalize_scroll_delta(int(args["dx"]))
+                args["dy"] = _normalize_scroll_delta(int(args["dy"]))
                 return ParsedCommand(command="scroll", args=args, intent=f"Scroll ({args['dx']}, {args['dy']})", raw=raw)
         if len(toks) == 1 and toks[0].lower() in ("down", "up", "left", "right"):
             dx, dy = {"down": (0, -6), "up": (0, 6), "left": (6, 0), "right": (-6, 0)}[toks[0].lower()]

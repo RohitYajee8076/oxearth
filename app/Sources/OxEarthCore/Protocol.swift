@@ -449,9 +449,10 @@ public struct AXElementSnapshot: Codable, Equatable, Sendable {
     public let name: String
     public let title: String
     public let frame: RectBox?
+    public let value: String?
 
-    public init(id: String, role: String, name: String, title: String, frame: RectBox?) {
-        self.id = id; self.role = role; self.name = name; self.title = title; self.frame = frame
+    public init(id: String, role: String, name: String, title: String, frame: RectBox?, value: String? = nil) {
+        self.id = id; self.role = role; self.name = name; self.title = title; self.frame = frame; self.value = value
     }
 }
 

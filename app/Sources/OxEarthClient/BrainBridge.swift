@@ -1359,15 +1359,13 @@ public final class BrainBridge: ObservableObject {
             }
             // Fast batch path: intermediate strokes/drags/queued steps skip the 50ms sleep,
             // full AX tree crawl (~250ms), and 320ms fresh-frame wait so batches finish in milliseconds!
+            // Never mark uninspected actions as verified; post-batch refresh observes the actual result.
             if !needSnapshot {
                 let stepMs = max(1, Int((ProcessInfo.processInfo.systemUptime - stepStarted) * 1000.0))
                 Task {
                     await MainActor.run { [weak self] in
                         guard let self else { return }
-                        let verified = res.ok && (
-                            (res.verifiedValue != nil && res.detail.contains("verified"))
-                            || ["drag", "stroke", "move"].contains(cmd)
-                        )
+                        let verified = res.ok && res.verifiedValue != nil && res.detail.contains("verified")
                         if let oid = orbitId {
                             self.recordLocalStep(
                                 orbitId: oid,
@@ -1615,6 +1613,9 @@ public final class BrainBridge: ObservableObject {
             ]
             if let f = el.frame {
                 dict["frame"] = f.toDictionary()
+            }
+            if let v = el.value, !v.isEmpty {
+                dict["value"] = v
             }
             return dict
         }
