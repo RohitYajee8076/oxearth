@@ -33,16 +33,32 @@ _ACTION_VERBS = _WRITE_VERBS | {
     "open", "launch", "start", "switch", "close", "go", "click", "press", "scroll", "search",
     "find", "use", "move", "rename", "delete", "edit", "save", "send", "submit", "download", "upload",
     "copy", "install", "run", "navigate", "select", "check", "update", "set", "read",
+    "draw", "sketch", "paint", "drag", "clear", "zoom", "inspect", "follow", "unfollow",
+    "like", "reply", "post", "play", "pause", "book", "order", "research", "build", "debug", "execute", "verify",
 }
 _QUESTION_STARTS = {"who", "what", "why", "where", "when", "how", "which", "is", "are", "does", "do", "did", "was"}
 
 
 def _goal_words(goal: str) -> List[str]:
     words = re.findall(r"[\w'-]+", goal.casefold())
-    while words and words[0] == "please":
-        words.pop(0)
-    if len(words) >= 2 and words[0] in {"can", "could", "would", "will"} and words[1] == "you":
-        return words[2:]
+    changed = True
+    while changed and words:
+        changed = False
+        if words[0] in {"please", "just", "now", "hey", "ok", "okay"}:
+            words.pop(0)
+            changed = True
+        elif len(words) >= 2 and words[:2] in (["hey", "earth"], ["ok", "earth"]):
+            words = words[2:]
+            changed = True
+        elif len(words) >= 2 and words[0] in {"can", "could", "would", "will"} and words[1] == "you":
+            words = words[2:]
+            changed = True
+        elif len(words) >= 3 and words[:3] in (["go", "ahead", "and"], ["i", "want", "to"], ["i", "need", "to"]):
+            words = words[3:]
+            changed = True
+        elif len(words) >= 4 and words[0] == "i" and words[1] in {"told", "asked", "want", "need", "said"} and words[2] == "you" and words[3] == "to":
+            words = words[4:]
+            changed = True
     return words
 
 

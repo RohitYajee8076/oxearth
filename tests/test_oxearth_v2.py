@@ -3116,6 +3116,7 @@ def test_instant_stop_command_sticky_browser_and_repeat_url_guard(tmp_path: Path
             ledger=SavingsLedger(tmp_path / "ledger.json"),
             orbits_path=tmp_path / "orbits.json",
             mcp_config_path=tmp_path / "no_mcp.json",
+            memory_path=tmp_path / "memory.json",
         )
         await sess.handle_message(json.dumps({
             "type": "session.hello", "protocol_version": 2, "client_nonce": nonce,
@@ -3200,6 +3201,56 @@ def test_instant_stop_command_sticky_browser_and_repeat_url_guard(tmp_path: Path
             ("open_chrome", "https://example.com/a", "Default"),
             ("open_chrome", "https://example.com/b", "Default"),
         ]
+
+        # 4. "I told you to open sketchpad..." is an action goal & XML <invoke> output auto-retries instead of finishing!
+        from oxearth.decide import is_conversational_goal
+
+        assert is_conversational_goal("I told you to open sketchpad and draw a diagram") is False
+        assert is_conversational_goal("Draw a cat on sketchpad") is False
+        assert is_conversational_goal("Follow Esha Bansal on X") is False
+        assert is_conversational_goal("What is dynamic programming?") is True
+
+        ws.sent.clear()
+        seen.clear()
+        xml_dispatched: List[Dict[str, Any]] = []
+
+        class XmlLeakThenRecoverLLM:
+            def __init__(self) -> None:
+                self.turn = 0
+
+            async def aclose(self) -> None:
+                return
+
+            async def stream_command_lines(self, *_args, **_kwargs):
+                self.turn += 1
+                if self.turn == 1:
+                    yield '<invoke name="say">'
+                    yield '<parameter name="text">Oops XML</parameter>'
+                    yield "</invoke>"
+                else:
+                    yield 'url "https://sketch.io/sketchpad/"'
+                    yield 'done "Opened Sketchpad"'
+
+        sess.llm = XmlLeakThenRecoverLLM()
+        await sess.handle_message(json.dumps({
+            "type": "task.run", "task_id": "t-xml", "text": "I told you to open sketchpad and do the task there",
+        }))
+        for _ in range(100):
+            for msg in list(ws.sent):
+                if msg.get("type") == "action.dispatch" and msg["action_id"] not in seen:
+                    seen.add(msg["action_id"])
+                    xml_dispatched.append(msg)
+                    await sess.handle_message(json.dumps({
+                        "type": "action.result", "action_id": msg["action_id"], "orbit_id": msg["orbit_id"],
+                        "ok": True, "verified": True, "detail": "Opened Sketchpad",
+                    }))
+            if any(m.get("type") == "task.done" and m.get("task_id") == "t-xml" for m in ws.sent):
+                break
+            await asyncio.sleep(0.02)
+
+        xml_done = [m for m in ws.sent if m.get("type") == "task.done" and m.get("task_id") == "t-xml"][-1]
+        assert xml_done["ok"] is True and "<invoke" not in xml_done["summary"]
+        assert len(xml_dispatched) == 1 and "sketch.io" in str(xml_dispatched[0]["args"].get("url"))
         await sess._cancel_active_task("cleanup", notify=False)
 
     asyncio.run(_run())
