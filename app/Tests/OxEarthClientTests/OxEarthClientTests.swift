@@ -811,5 +811,16 @@ struct OxEarthClientTests {
         #expect(DrawGeometry.shapeKind(for: "step") == .step)
         #expect(DrawGeometry.shapeKind(for: "label") == .label)
         #expect(DrawGeometry.shapeKind(for: "clear") == .erase)
+
+        // Instant stop phrase detection (whole-utterance only) & sticky web-browser classification.
+        #expect(VoiceEngine.isStopPhrase("stop"))
+        #expect(VoiceEngine.isStopPhrase("Hey Earth stop here"))
+        #expect(VoiceEngine.isStopPhrase("Cancel!"))
+        #expect(VoiceEngine.isStopPhrase("रुको"))
+        #expect(!VoiceEngine.isStopPhrase("stop the timer"))
+        #expect(NativeExecutor.isWebBrowser(bundleID: "com.google.Chrome", appName: "Google Chrome"))
+        #expect(NativeExecutor.isWebBrowser(bundleID: "com.apple.Safari", appName: "Safari"))
+        #expect(!NativeExecutor.isWebBrowser(bundleID: "com.apple.freeform", appName: "Freeform"))
+        #expect(!NativeExecutor.isWebBrowser(bundleID: "com.apple.Notes", appName: "Notes"))
     }
 }

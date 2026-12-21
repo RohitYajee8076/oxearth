@@ -386,6 +386,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             self?.brain.overlay.updateMicLevel(level)
         }
 
+        // Wire urgent voice "stop" / "stop here" mid-run directly to the instant kill switch!
+        voice.hasActiveTask = { [weak self] in
+            guard let self else { return false }
+            return self.brain.activeOrbitCount > 0 || self.brain.companionState == .working || self.brain.companionState == .thinking
+        }
+        voice.onUrgentStop = { [weak self] reason in
+            self?.performKill(reason: reason)
+        }
+
         // Wire Live Duplex PCM stream & local barge-in end-to-end into BrainBridge -> DuplexLiveAgent!
         voice.onLivePCMChunk = { [weak self] pcm in
             Task { @MainActor [weak self] in
@@ -596,6 +605,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     private func dispatchCommandAfterRestoringFocus(_ text: String, lane: String?) {
         if Self.isQuitCommand(text) {
             NSApp.terminate(nil)
+            return
+        }
+        if VoiceEngine.isStopPhrase(text) {
+            performKill(reason: "Stopped by user")
             return
         }
         hideCommandPill()

@@ -3086,3 +3086,123 @@ def test_stream_fallback_inspect_tasks_hold_answer_and_live_stt_wiring(tmp_path:
     asyncio.run(_run_session_checks())
 
 
+def test_instant_stop_command_sticky_browser_and_repeat_url_guard(tmp_path: Path) -> None:
+    from oxearth.server.ws_brain import is_stop_command
+
+    # 1. Stop phrase matching (whole-utterance only; real tasks stay tasks!)
+    for phrase in ("stop", "Stop here", "Hey Earth stop here", "cancel", "abort", "ruko", "रुको", "stop it!"):
+        assert is_stop_command(phrase) is True, f"Missed stop phrase: {phrase!r}"
+    for real_task in ("stop the timer", "open chrome and stop playing video", "search how to stop smoking"):
+        assert is_stop_command(real_task) is False, f"False stop match: {real_task!r}"
+
+    class FakeWS:
+        def __init__(self) -> None:
+            self.sent: List[Dict[str, Any]] = []
+
+        async def send(self, data: str) -> None:
+            self.sent.append(json.loads(data))
+
+        async def close(self, code: int = 1000, reason: str = "") -> None:
+            return
+
+    async def _run() -> None:
+        token = generate_owner_token()
+        nonce = "stop_browser_nonce_123456"
+        ws = FakeWS()
+        sess = BrainSession(
+            ws=ws,
+            owner_token=token,
+            flows_dir=tmp_path / "flows",
+            ledger=SavingsLedger(tmp_path / "ledger.json"),
+            orbits_path=tmp_path / "orbits.json",
+            mcp_config_path=tmp_path / "no_mcp.json",
+        )
+        await sess.handle_message(json.dumps({
+            "type": "session.hello", "protocol_version": 2, "client_nonce": nonce,
+            "owner_proof": compute_owner_proof(token, "client", nonce), "mode": "background",
+        }))
+        await sess.handle_message(json.dumps({
+            "type": "frame.update", "frame_hash": "fh-1", "front_app": "Google Chrome",
+            "window_title": "Home", "elements": [],
+            "profiles": [{"dir": "Default", "name": "Main", "email": "user@example.com"}],
+        }))
+
+        # 2. Saying "Stop here" mid-run cancels the running orbit immediately with 0 LLM calls!
+        hold_turn = asyncio.Event()
+
+        class HangingLLM:
+            def __init__(self) -> None:
+                self.calls = 0
+
+            async def aclose(self) -> None:
+                return
+
+            async def stream_command_lines(self, *_args, **_kwargs):
+                self.calls += 1
+                yield 'say "Working"'
+                await hold_turn.wait()
+                yield 'done "Never reached"'
+
+        hanging = HangingLLM()
+        sess.llm = hanging
+        await sess.handle_message(json.dumps({"type": "task.run", "task_id": "t-long", "text": "open twitter"}))
+        await asyncio.sleep(0.05)
+        assert hanging.calls == 1
+        await sess.handle_message(json.dumps({"type": "task.run", "task_id": "t-stop", "text": "Hey Earth stop here"}))
+        await asyncio.sleep(0.05)
+        # Must NOT have invoked LLM a second time for "stop here"!
+        assert hanging.calls == 1
+        stop_done = [m for m in ws.sent if m.get("type") == "task.done" and m.get("task_id") == "t-stop"]
+        assert stop_done and stop_done[-1]["llm_calls"] == 0 and stop_done[-1]["summary"] == "Stopped."
+        # Original orbit must be cancelled, not still running!
+        assert not any(o["status"] in ("thinking", "working") for o in sess.orbits.list_orbits())
+
+        # 3. Sticky Chrome routing + repeat-URL loop guard
+        ws.sent.clear()
+
+        class StickyBrowserLLM:
+            def __init__(self) -> None:
+                self.turn = 0
+
+            async def aclose(self) -> None:
+                return
+
+            async def stream_command_lines(self, *_args, **_kwargs):
+                self.turn += 1
+                if self.turn == 1:
+                    yield 'chrome profile="user@example.com" url="https://example.com/a"'
+                elif self.turn == 2:
+                    # Same URL re-open should be skipped; new URL via plain `url` must stay in Chrome!
+                    yield 'url "https://example.com/a"'
+                    yield 'url "https://example.com/b"'
+                else:
+                    yield 'done "Done"'
+
+        sess.llm = StickyBrowserLLM()
+        await sess.handle_message(json.dumps({"type": "task.run", "task_id": "t-sticky", "text": "browse two pages"}))
+        seen: set[str] = set()
+        dispatched: List[Dict[str, Any]] = []
+        for _ in range(100):
+            for msg in list(ws.sent):
+                if msg.get("type") == "action.dispatch" and msg["action_id"] not in seen:
+                    seen.add(msg["action_id"])
+                    dispatched.append(msg)
+                    await sess.handle_message(json.dumps({
+                        "type": "action.result", "action_id": msg["action_id"], "orbit_id": msg["orbit_id"],
+                        "ok": True, "verified": True, "detail": "Opened",
+                    }))
+            if any(m.get("type") == "task.done" and m.get("task_id") == "t-sticky" for m in ws.sent):
+                break
+            await asyncio.sleep(0.02)
+
+        # Duplicate /a was skipped; /b stayed on open_chrome with Default profile instead of jumping browsers!
+        assert [(d["command"], d["args"].get("url"), d["args"].get("profile_dir")) for d in dispatched] == [
+            ("open_chrome", "https://example.com/a", "Default"),
+            ("open_chrome", "https://example.com/b", "Default"),
+        ]
+        await sess._cancel_active_task("cleanup", notify=False)
+
+    asyncio.run(_run())
+
+
+

@@ -475,6 +475,10 @@ public final class VoiceEngine: ObservableObject {
     public var onWakeWordDetected: ((_ trailingCommand: String) -> Void)?
     /// Receives the final transcript of a dictation that began from the "Hey Earth" wake word.
     public var onDictationFinal: ((String) -> Void)?
+    /// Returns `true` when OxEarth is actively running a task so bare "stop" in wake standby aborts immediately.
+    public var hasActiveTask: (() -> Bool)?
+    /// Fired immediately when the user says "stop" / "stop here" / "cancel" mid-run (with or without "Hey Earth").
+    public var onUrgentStop: ((_ reason: String) -> Void)?
     /// Live duplex: fixed 40 ms chunks of 24 kHz mono Int16 little-endian PCM (960 samples / 1920 bytes each),
     /// delivered on a private serial queue (not the main thread).
     public var onLivePCMChunk: ((Data) -> Void)? {
@@ -619,6 +623,27 @@ public final class VoiceEngine: ObservableObject {
     /// Pure strict wake-phrase matcher (unit-testable): matches ONLY exact "hey earth"
     /// (allowing optional comma/period/space between "hey" and "earth").
     /// Returns the trimmed command spoken after "hey earth" ("" if nothing followed), or `nil` if not matched.
+    nonisolated private static let stopPhrases: Set<String> = [
+        "stop", "stop here", "stop it", "stop now", "stop that", "stop stop", "stop oxearth",
+        "stop earth", "stop working", "stop everything", "cancel", "cancel it", "cancel that",
+        "abort", "halt", "freeze", "pause", "never mind", "nevermind",
+        "ruko", "ruk jao", "band karo", "रुको", "रुक जाओ", "बंद करो",
+        "arrete", "arrête", "stopp", "abbrechen", "para", "pare", "detente", "basta",
+        "توقف", "وقف", "قف", "停", "停止", "停下", "やめて", "止めて", "ストップ",
+    ]
+
+    /// True when the entire utterance (or the text right after "Hey Earth") is an explicit stop/abort command.
+    /// Whole-utterance only so phrases like "stop the timer" stay normal tasks.
+    nonisolated public static func isStopPhrase(_ raw: String) -> Bool {
+        let stripped = stripWakeRemnant(raw)
+        let cleaned = stripped
+            .lowercased()
+            .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters))
+            .split(whereSeparator: { $0.isWhitespace })
+            .joined(separator: " ")
+        return !cleaned.isEmpty && stopPhrases.contains(cleaned)
+    }
+
     nonisolated public static func extractAfterWakePhrase(_ raw: String) -> String? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
@@ -1120,7 +1145,7 @@ public final class VoiceEngine: ObservableObject {
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
         request.requiresOnDeviceRecognition = true
-        request.contextualStrings = ["Hey Earth", "OxEarth"]
+        request.contextualStrings = ["Hey Earth", "OxEarth", "Stop", "Stop here", "Cancel"]
 
         let oldRequest = recognitionRequest
         let oldTask = recognitionTask
@@ -1131,8 +1156,23 @@ public final class VoiceEngine: ObservableObject {
                 if let result {
                     let heard = result.bestTranscription.formattedString
                     if let trailing = VoiceEngine.extractAfterWakePhrase(heard) {
+                        if VoiceEngine.isStopPhrase(trailing) {
+                            self.wakeResumeFailures = 0
+                            self.speechSynthesizer.bargeInStop()
+                            self.onUrgentStop?("Voice stop requested")
+                            self.startWakeStandby()
+                            return
+                        }
                         self.wakeResumeFailures = 0
                         self.handoffToDictation(trailingCommand: trailing)
+                        return
+                    }
+                    // Mid-run bare "stop" / "stop here" / "cancel" without needing "Hey Earth"!
+                    if self.hasActiveTask?() == true, VoiceEngine.isStopPhrase(heard) {
+                        self.wakeResumeFailures = 0
+                        self.speechSynthesizer.bargeInStop()
+                        self.onUrgentStop?("Voice stop requested")
+                        self.startWakeStandby()
                         return
                     }
                     if result.isFinal {

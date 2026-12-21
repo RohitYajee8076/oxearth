@@ -470,9 +470,18 @@ public enum NativeExecutor {
 
         case "open_url":
             let raw = (args["url"] as? String) ?? ""
-            let preferredApp = (args["app"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            var preferredApp = (args["app"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let profileDir = (args["profile_dir"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let profileQuery = (args["profile"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            // Sticky browser: if no explicit browser app was specified, stay in the browser already active on screen
+            // instead of jumping to a different macOS default browser (e.g. Chrome -> Firefox bounce loop).
+            if preferredApp.isEmpty && profileDir.isEmpty && profileQuery.isEmpty {
+                let candidateBundle = (targetApp?.bundleIdentifier ?? snapshot.bundleID).lowercased()
+                let candidateName = targetApp?.localizedName ?? snapshot.frontApp
+                if Self.isWebBrowser(bundleID: candidateBundle, appName: candidateName) {
+                    preferredApp = !candidateBundle.isEmpty ? candidateBundle : candidateName
+                }
+            }
             if preferredApp.lowercased().contains("chrome") || !profileDir.isEmpty || !profileQuery.isEmpty {
                 let r = openChrome(profileDir: profileDir, profileQuery: profileQuery, urlString: raw, checkCancelled: checkCancelled)
                 return (r.0, r.1, nil)
@@ -1569,6 +1578,43 @@ public enum NativeExecutor {
 
         var routesInBackground: Bool { mode == .background && !physicalRequested && !browserHIDFallback }
         var restoreCursorAfterHID: Bool { mode == .background && !physicalRequested && browserHIDFallback }
+    }
+
+    private static let webBrowserBundleSubstrings: [String] = [
+        "com.google.chrome",
+        "org.chromium.chromium",
+        "org.mozilla.firefox",
+        "com.apple.safari",
+        "com.microsoft.edgemac",
+        "com.brave.browser",
+        "company.thebrowser.browser",
+        "com.operasoftware.opera",
+        "com.vivaldi.vivaldi",
+        "com.kagi.kagimacos",
+    ]
+
+    private static let webBrowserNameSubstrings: [String] = [
+        "google chrome",
+        "firefox",
+        "safari",
+        "microsoft edge",
+        "brave",
+        "opera",
+        "vivaldi",
+        "orion",
+    ]
+
+    /// True only for real web browsers (used for sticky-browser URL opening; excludes canvas apps like Freeform/Figma).
+    public static func isWebBrowser(bundleID: String?, appName: String?) -> Bool {
+        if let bid = bundleID?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(), !bid.isEmpty,
+           webBrowserBundleSubstrings.contains(where: { bid.contains($0) }) {
+            return true
+        }
+        if let name = appName?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(), !name.isEmpty,
+           (name == "arc" || webBrowserNameSubstrings.contains(where: { name == $0 || name.contains($0) })) {
+            return true
+        }
+        return false
     }
 
     private static let hidBrowserBundleSubstrings: [String] = [
