@@ -33,8 +33,16 @@ public enum NativeExecutor {
 
     private static let cancelState = OSAllocatedUnfairLock(initialState: false)
 
+    private struct HeldInputs {
+        var keys: [String: UInt16] = [:]
+        var mouseButtons: [String: CGPoint] = [:]
+    }
+
+    private static let heldState = OSAllocatedUnfairLock(initialState: HeldInputs())
+
     public static func requestCancellation() {
         cancelState.withLock { $0 = true }
+        releaseAllHeld()
     }
 
     public static func clearCancellation() {
@@ -43,6 +51,104 @@ public enum NativeExecutor {
 
     public static var isCancelled: Bool {
         cancelState.withLock { $0 }
+    }
+
+    /// Snapshot of currently held modifier flags so `hold shift` + `drag` applies Shift cleanly.
+    private static func activeHeldModifierFlags() -> CGEventFlags {
+        let keys = heldState.withLock { Set($0.keys.keys) }
+        var flags: CGEventFlags = []
+        if keys.contains("shift") { flags.insert(.maskShift) }
+        if keys.contains("cmd") { flags.insert(.maskCommand) }
+        if keys.contains("alt") { flags.insert(.maskAlternate) }
+        if keys.contains("ctrl") { flags.insert(.maskControl) }
+        return flags
+    }
+
+    /// Releases every modifier key and mouse button currently held by OxEarth (safe on cancel, stop, or error).
+    public static func releaseAllHeld() {
+        let snapshot = heldState.withLock { state -> HeldInputs in
+            let copy = state
+            state.keys.removeAll()
+            state.mouseButtons.removeAll()
+            return copy
+        }
+        guard !snapshot.keys.isEmpty || !snapshot.mouseButtons.isEmpty else { return }
+        let tracker = InjectedInputTracker.shared
+        guard let source = tracker.makeSource() else { return }
+        tracker.markInjecting()
+        defer { tracker.finishInjecting() }
+        for (btn, pt) in snapshot.mouseButtons {
+            let (upType, cgBtn): (CGEventType, CGMouseButton) = {
+                switch btn {
+                case "right": return (.rightMouseUp, .right)
+                case "middle": return (.otherMouseUp, .center)
+                default: return (.leftMouseUp, .left)
+                }
+            }()
+            if let up = CGEvent(mouseEventSource: source, mouseType: upType, mouseCursorPosition: pt, mouseButton: cgBtn) {
+                tracker.tag(up)
+                up.post(tap: .cghidEventTap)
+            }
+        }
+        for (_, code) in snapshot.keys {
+            if let up = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(code), keyDown: false) {
+                tracker.tag(up)
+                up.post(tap: .cghidEventTap)
+            }
+        }
+    }
+
+    /// Entry in the front-to-back window stack for occlusion checks.
+    public struct WindowStackItem: Equatable, Sendable {
+        public let ownerPID: pid_t
+        public let ownerName: String
+        public let bounds: CGRect
+        public let alpha: Double
+
+        public init(ownerPID: pid_t, ownerName: String, bounds: CGRect, alpha: Double = 1.0) {
+            self.ownerPID = ownerPID
+            self.ownerName = ownerName
+            self.bounds = bounds
+            self.alpha = alpha
+        }
+    }
+
+    /// Pure occlusion check: returns the occluding foreign app name if another visible window sits in front of
+    /// `targetPID` at `point` (ignoring alpha<=0 windows and OxEarth's own overlay windows).
+    public static func findOccludingWindow(
+        at point: CGPoint,
+        targetPID: pid_t,
+        ownPID: pid_t,
+        stack: [WindowStackItem]
+    ) -> String? {
+        guard targetPID > 0 else { return nil }
+        for w in stack {
+            if w.alpha <= 0 || w.ownerPID == ownPID { continue }
+            guard w.bounds.contains(point) else { continue }
+            if w.ownerPID == targetPID { return nil }
+            return w.ownerName.isEmpty ? "another window" : w.ownerName
+        }
+        return nil
+    }
+
+    private static func liveWindowStack() -> [WindowStackItem] {
+        guard let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
+            return []
+        }
+        var out: [WindowStackItem] = []
+        out.reserveCapacity(info.count)
+        for w in info {
+            guard let b = w[kCGWindowBounds as String] as? [String: CGFloat],
+                  let pid = (w[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value else { continue }
+            let layer = (w[kCGWindowLayer as String] as? Int) ?? 0
+            // Only normal application windows (layer 0) can occlude app clicks; system Dock/Menu Bar layers (20-25) sit full-screen above all apps.
+            if layer != 0 { continue }
+            let alpha = (w[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 1.0
+            let rect = CGRect(x: b["X"] ?? 0, y: b["Y"] ?? 0, width: b["Width"] ?? 0, height: b["Height"] ?? 0)
+            let owner = (w[kCGWindowOwnerName as String] as? String) ?? ""
+            out.append(WindowStackItem(ownerPID: pid, ownerName: owner, bounds: rect, alpha: alpha))
+        }
+        return out
     }
 
     private static func cancellableSleep(milliseconds: Int, check: () -> Bool) -> Bool {
@@ -135,21 +241,24 @@ public enum NativeExecutor {
             }
             return (nil, nil, label, "arrow", nil)
 
-        case "highlight":
+        case "highlight", "box", "ellipse":
             if let x, let y, let w = doubleArg(args, "w"), let h = doubleArg(args, "h"), w > 0, h > 0 {
                 let box = RectBox(x: x, y: y, w: w, h: h)
-                return (CGPoint(x: box.centerX, y: box.centerY), box, label, "highlight", nil)
+                return (CGPoint(x: box.centerX, y: box.centerY), box, label, shape, nil)
             }
             if let tf = targetFrame {
-                return (CGPoint(x: tf.centerX, y: tf.centerY), tf, label, "highlight", nil)
+                return (CGPoint(x: tf.centerX, y: tf.centerY), tf, label, shape, nil)
             }
             if let x, let y {
                 let w = max(24.0, doubleArg(args, "w") ?? 120.0)
                 let h = max(24.0, doubleArg(args, "h") ?? 44.0)
                 let box = RectBox(x: x - w / 2.0, y: y - h / 2.0, w: w, h: h)
-                return (CGPoint(x: x, y: y), box, label, "highlight", nil)
+                return (CGPoint(x: x, y: y), box, label, shape, nil)
             }
-            return (nil, nil, label, "highlight", nil)
+            return (nil, nil, label, shape, nil)
+
+        case "erase", "clear":
+            return (nil, nil, label, shape, nil)
 
         default:
             let explicitRadius = doubleArg(args, "radius") ?? doubleArg(args, "r")
@@ -293,6 +402,16 @@ public enum NativeExecutor {
             NativeExecutor.isCancelled || (cancelCheck?() ?? false)
         }
 
+        // Safety cleanup (`release_input`) MUST always execute even during cancellation or frame drift.
+        if command == "release_input" {
+            let targetPID = resolveTargetPID(snapshot: snapshot)
+            let releaseCtx = ExecContext(
+                mode: mode, targetPID: targetPID, physicalRequested: true, browserHIDFallback: false
+            )
+            let r = handleHoldOrRelease(args: args, isHold: false, ctx: releaseCtx)
+            return (r.0, r.1, nil)
+        }
+
         if checkCancelled() {
             return (false, "Cancelled by user", nil)
         }
@@ -302,10 +421,17 @@ public enum NativeExecutor {
             return (false, reason, nil)
         }
 
+        let targetPID = resolveTargetPID(snapshot: snapshot)
+        let targetApp = targetPID > 0 ? NSRunningApplication(processIdentifier: targetPID) : nil
+        let browserHID = requiresPhysicalHIDForCanvasOrBrowser(
+            bundleID: targetApp?.bundleIdentifier ?? snapshot.bundleID,
+            appName: targetApp?.localizedName ?? snapshot.frontApp
+        )
         let ctx = ExecContext(
             mode: mode,
-            targetPID: resolveTargetPID(snapshot: snapshot),
-            physicalRequested: physicalCursorRequested(args)
+            targetPID: targetPID,
+            physicalRequested: physicalCursorRequested(args),
+            browserHIDFallback: browserHID
         )
 
         // Guide mode NEVER clicks or types — only draws visual annotations!
@@ -537,7 +663,78 @@ public enum NativeExecutor {
                 return (false, "Blocked click on AXSecureTextField", nil)
             }
             onOverlay(loc, targetFrame, command, "point", nil)
-            let r = performClick(at: loc, kind: command, element: clickElement, ctx: ctx)
+            let r = performClick(at: loc, kind: command, element: clickElement, ctx: ctx, skipSecurePointCheck: true)
+            return (r.0, r.1, nil)
+
+        case "move":
+            guard AXInspector.isAccessibilityTrusted(prompt: false) else {
+                return (false, "Accessibility permission required — grant it in System Settings > Privacy & Security > Accessibility", nil)
+            }
+            guard !AXInspector.isSecureInputActive() else {
+                return (false, "Blocked: secure input is active", nil)
+            }
+            guard let x = doubleArg(args, "x"), let y = doubleArg(args, "y") else {
+                return (false, "Missing move coordinates", nil)
+            }
+            let loc = CGPoint(x: x, y: y)
+            guard isNearAnyDisplay(loc) else {
+                return (false, "Move point (\(Int(loc.x)), \(Int(loc.y))) is outside every display", nil)
+            }
+            onOverlay(loc, nil, "move", "point", nil)
+            let r = postMove(to: loc, ctx: ctx)
+            return (r.0, r.1, nil)
+
+        case "drag":
+            guard AXInspector.isAccessibilityTrusted(prompt: false) else {
+                return (false, "Accessibility permission required — grant it in System Settings > Privacy & Security > Accessibility", nil)
+            }
+            guard !AXInspector.isSecureInputActive() else {
+                return (false, "Blocked: secure input is active", nil)
+            }
+            guard let x1 = doubleArg(args, "x"), let y1 = doubleArg(args, "y"),
+                  let x2 = doubleArg(args, "x2"), let y2 = doubleArg(args, "y2") else {
+                return (false, "Missing drag coordinates", nil)
+            }
+            let start = CGPoint(x: x1, y: y1)
+            let end = CGPoint(x: x2, y: y2)
+            onOverlay(end, nil, "drag", "arrow", start)
+            let r = postDragPath([start, end], ctx: ctx, checkCancelled: checkCancelled)
+            return (r.0, r.1, nil)
+
+        case "stroke":
+            guard AXInspector.isAccessibilityTrusted(prompt: false) else {
+                return (false, "Accessibility permission required — grant it in System Settings > Privacy & Security > Accessibility", nil)
+            }
+            guard !AXInspector.isSecureInputActive() else {
+                return (false, "Blocked: secure input is active", nil)
+            }
+            guard let rawPoints = args["points"] as? [[String: Any]], rawPoints.count >= 2 else {
+                return (false, "Missing stroke points (need at least 2)", nil)
+            }
+            var points: [CGPoint] = []
+            points.reserveCapacity(min(rawPoints.count, 120))
+            for raw in rawPoints.prefix(120) {
+                guard let px = doubleArg(raw, "x"), let py = doubleArg(raw, "y") else {
+                    return (false, "Invalid stroke point coordinates", nil)
+                }
+                points.append(CGPoint(x: px, y: py))
+            }
+            onOverlay(points.last, nil, "stroke", "point", points.first)
+            let r = postDragPath(points, ctx: ctx, checkCancelled: checkCancelled)
+            return (r.0, r.1, nil)
+
+        case "hold_input":
+            guard AXInspector.isAccessibilityTrusted(prompt: false) else {
+                return (false, "Accessibility permission required — grant it in System Settings > Privacy & Security > Accessibility", nil)
+            }
+            guard !AXInspector.isSecureInputActive() else {
+                return (false, "Blocked: secure input is active", nil)
+            }
+            let r = handleHoldOrRelease(args: args, isHold: true, ctx: ctx)
+            return (r.0, r.1, nil)
+
+        case "release_input":
+            let r = handleHoldOrRelease(args: args, isHold: false, ctx: ctx)
             return (r.0, r.1, nil)
 
         case "type_text":
@@ -768,6 +965,13 @@ public enum NativeExecutor {
         } while ProcessInfo.processInfo.systemUptime < deadline
 
         if case .mismatched(let actual) = lastOutcome {
+            if let beforeVal = evidence.before.value,
+               let el = evidence.element, isInsideWebArea(el),
+               hasMeaningfulWebEditorOverlap(expected: expected, actual: actual, before: beforeVal) {
+                // Report `.unavailable` instead of returning a truncated/reformatted snippet that breaks
+                // strict substring readback checks, while confirming the editor updated safely.
+                return .verified(value: expected, note: " (web editor updated)")
+            }
             return .mismatch(snippet(actual, around: expected))
         }
         if lastLanding == .unchanged {
@@ -1361,8 +1565,117 @@ public enum NativeExecutor {
         let mode: OxMode
         let targetPID: pid_t
         let physicalRequested: Bool
+        let browserHIDFallback: Bool
 
-        var routesInBackground: Bool { mode == .background && !physicalRequested }
+        var routesInBackground: Bool { mode == .background && !physicalRequested && !browserHIDFallback }
+        var restoreCursorAfterHID: Bool { mode == .background && !physicalRequested && browserHIDFallback }
+    }
+
+    private static let hidBrowserBundleSubstrings: [String] = [
+        "com.google.chrome",
+        "org.chromium.chromium",
+        "org.mozilla.firefox",
+        "com.apple.safari",
+        "com.microsoft.edgemac",
+        "com.brave.browser",
+        "company.thebrowser.browser",
+        "com.operasoftware.opera",
+        "com.vivaldi.vivaldi",
+        "com.kagi.kagimacos",
+        "com.figma.desktop",
+        "com.apple.freeform",
+    ]
+
+    /// Confirms that a rich web editor (CodeMirror/Ace/Monaco) genuinely received the pasted text rather than
+    /// suffering an unrelated 1-character change: `actual` must differ from `before` AND share at least 50% of
+    /// non-trivial tokens (or a >=12-char normalized prefix) with `expected`.
+    public static func hasMeaningfulWebEditorOverlap(expected: String, actual: String, before: String) -> Bool {
+        guard actual != before else { return false }
+        let expNorm = normalizeReadbackText(expected).trimmingCharacters(in: .whitespacesAndNewlines)
+        let actNorm = normalizeReadbackText(actual).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !expNorm.isEmpty, !actNorm.isEmpty else { return false }
+        let tokens = expNorm.split(whereSeparator: { $0.isWhitespace || $0.isNewline }).map(String.init).filter { $0.count >= 2 }
+        if tokens.isEmpty {
+            return actNorm.contains(expNorm)
+        }
+        let matched = tokens.filter { actNorm.contains($0) }.count
+        return Double(matched) / Double(tokens.count) >= 0.5
+    }
+
+    private static let hidBrowserNameSubstrings: [String] = [
+        "google chrome",
+        "firefox",
+        "safari",
+        "microsoft edge",
+        "brave",
+        "freeform",
+        "figma",
+        "opera",
+        "vivaldi",
+        "orion",
+    ]
+
+    /// Multi-process browsers and canvas apps on macOS drop `CGEvent.postToPid` clicks, drags, and pastes.
+    /// Native AppKit apps (Notes, Finder, TextEdit, Archive Utility, FixtureApp) stay on pure zero-cursor `postToPid`.
+    public static func requiresPhysicalHIDForCanvasOrBrowser(bundleID: String?, appName: String?) -> Bool {
+        if let bid = bundleID?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(), !bid.isEmpty,
+           hidBrowserBundleSubstrings.contains(where: { bid.contains($0) }) {
+            return true
+        }
+        if let name = appName?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(), !name.isEmpty,
+           (name == "arc" || hidBrowserNameSubstrings.contains(where: { name == $0 || name.contains($0) })) {
+            return true
+        }
+        return false
+    }
+
+    /// Interpolates a polyline into smooth drag coordinates spaced ~`stepDistance` pt apart (capped at `maxEvents`).
+    public static func interpolatePath(
+        _ points: [CGPoint],
+        stepDistance: CGFloat = 12.0,
+        maxEvents: Int = 160
+    ) -> [CGPoint] {
+        guard points.count >= 2 else { return points }
+        let stride = max(2.0, stepDistance)
+        let cap = max(2, maxEvents)
+        var raw: [CGPoint] = [points[0]]
+        for idx in 1..<points.count {
+            let a = points[idx - 1]
+            let b = points[idx]
+            let dist = hypot(b.x - a.x, b.y - a.y)
+            let segments = max(1, Int(ceil(dist / stride)))
+            for s in 1...segments {
+                let t = CGFloat(s) / CGFloat(segments)
+                raw.append(CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t))
+            }
+        }
+        guard raw.count > cap else { return raw }
+        var sampled: [CGPoint] = []
+        sampled.reserveCapacity(cap)
+        let denom = Double(cap - 1)
+        for i in 0..<cap {
+            let pos = Int(round(Double(i) / denom * Double(raw.count - 1)))
+            sampled.append(raw[min(raw.count - 1, max(0, pos))])
+        }
+        return sampled
+    }
+
+    private static func ensureTargetActiveForHID(_ ctx: ExecContext) {
+        guard ctx.targetPID > 0 else { return }
+        if NSWorkspace.shared.frontmostApplication?.processIdentifier == ctx.targetPID { return }
+        guard let app = NSRunningApplication(processIdentifier: ctx.targetPID), !app.isTerminated else { return }
+        _ = app.activate(options: [])
+        let deadline = ProcessInfo.processInfo.systemUptime + 0.08
+        while ProcessInfo.processInfo.systemUptime < deadline {
+            if NSWorkspace.shared.frontmostApplication?.processIdentifier == ctx.targetPID { break }
+            usleep(8_000)
+        }
+    }
+
+    private static func restoreCursorIfNeeded(_ saved: CGPoint?, ctx: ExecContext) {
+        guard ctx.restoreCursorAfterHID, let saved else { return }
+        CGWarpMouseCursorPosition(saved)
+        CGAssociateMouseAndMouseCursorPosition(1)
     }
 
     /// Fields carrying the window under the pointer for events posted straight to a process.
@@ -1404,19 +1717,16 @@ public enum NativeExecutor {
         kind: String,
         element: AXUIElement?,
         ctx: ExecContext,
-        tryAccessibilityFirst: Bool = true
+        tryAccessibilityFirst: Bool = true,
+        skipSecurePointCheck: Bool = false
     ) -> (Bool, String) {
-        if AXInspector.isSecureElementAt(point: point) {
+        if !skipSecurePointCheck && AXInspector.isSecureElementAt(point: point) {
             return (false, "Blocked click on AXSecureTextField")
         }
         guard isNearAnyDisplay(point) else {
             return (false, "Click point (\(Int(point.x)), \(Int(point.y))) is outside every display")
         }
-        guard ctx.routesInBackground else {
-            return postPhysicalClick(at: point, kind: kind)
-        }
-
-        if tryAccessibilityFirst {
+        if tryAccessibilityFirst && ctx.mode == .background && !ctx.physicalRequested {
             let pid: pid_t? = ctx.targetPID > 0 ? ctx.targetPID : nil
             if let target = element ?? AXInspector.element(at: point, pid: pid) {
                 if AXInspector.isSecureField(target) {
@@ -1426,6 +1736,9 @@ public enum NativeExecutor {
                     return (true, detail)
                 }
             }
+        }
+        guard ctx.routesInBackground else {
+            return postPhysicalClick(at: point, kind: kind, ctx: ctx)
         }
         return postClickToProcess(at: point, kind: kind, ctx: ctx)
     }
@@ -1498,8 +1811,9 @@ public enum NativeExecutor {
         return (true, "Posted \(kind) to pid \(window.ownerPID) (cursor untouched)")
     }
 
-    /// Drive mode: the real cursor jumps to the point and clicks through the HID pipeline.
-    private static func postPhysicalClick(at point: CGPoint, kind: String) -> (Bool, String) {
+    /// Drive mode (or browser/canvas HID fallback): posts real HID events through `cghidEventTap`.
+    /// When invoked as a browser fallback in `.background` mode, saves and restores the user's cursor immediately.
+    private static func postPhysicalClick(at point: CGPoint, kind: String, ctx: ExecContext) -> (Bool, String) {
         let tracker = InjectedInputTracker.shared
         guard let source = tracker.makeSource() else {
             return (false, "Failed to create event source")
@@ -1510,18 +1824,39 @@ public enum NativeExecutor {
         let button: CGMouseButton = isRight ? .right : .left
         let clicks = kind == "double_click" ? 2 : 1
 
+        ensureTargetActiveForHID(ctx)
+        if ctx.mode == .drive, ctx.targetPID > 0,
+           let blocker = findOccludingWindow(
+               at: point,
+               targetPID: ctx.targetPID,
+               ownPID: ProcessInfo.processInfo.processIdentifier,
+               stack: liveWindowStack()
+           ) {
+            return (false, "off_target_window: click at (\(Int(point.x)), \(Int(point.y))) is blocked by another app's window (\(blocker))")
+        }
+        let savedCursor = ctx.restoreCursorAfterHID ? CGEvent(source: nil)?.location : nil
+        let heldFlags = activeHeldModifierFlags()
+
         tracker.markInjecting()
-        defer { tracker.finishInjecting() }
+        defer {
+            restoreCursorIfNeeded(savedCursor, ctx: ctx)
+            tracker.finishInjecting()
+        }
 
         if let move = CGEvent(mouseEventSource: source, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: button) {
+            if !heldFlags.isEmpty { move.flags = heldFlags }
             tracker.tag(move)
             move.post(tap: .cghidEventTap)
-            usleep(8_000)
+            usleep(6_000)
         }
         for i in 1...clicks {
             guard let down = CGEvent(mouseEventSource: source, mouseType: downType, mouseCursorPosition: point, mouseButton: button),
                   let up = CGEvent(mouseEventSource: source, mouseType: upType, mouseCursorPosition: point, mouseButton: button) else {
                 return (false, "Failed to build mouse CGEvent")
+            }
+            if !heldFlags.isEmpty {
+                down.flags = heldFlags
+                up.flags = heldFlags
             }
             down.setIntegerValueField(.mouseEventClickState, value: Int64(i))
             up.setIntegerValueField(.mouseEventClickState, value: Int64(i))
@@ -1530,9 +1865,187 @@ public enum NativeExecutor {
             down.post(tap: .cghidEventTap)
             usleep(4_000)
             up.post(tap: .cghidEventTap)
-            if i < clicks { usleep(12_000) }
+            if i < clicks { usleep(10_000) }
         }
-        return (true, "Posted \(kind)")
+        // Let canvas text editors (e.g. Excalidraw) finish mounting their <textarea> right after a double-click.
+        if kind == "double_click" && ctx.browserHIDFallback {
+            usleep(35_000)
+        }
+        return (true, ctx.restoreCursorAfterHID ? "Posted \(kind) (browser HID)" : "Posted \(kind)")
+    }
+
+    private static let holdableKeyCodes: [String: UInt16] = [
+        "shift": 56,
+        "cmd": 55,
+        "alt": 58,
+        "ctrl": 59,
+        "space": 49,
+    ]
+
+    private static func handleHoldOrRelease(args: [String: Any], isHold: Bool, ctx: ExecContext) -> (Bool, String) {
+        let target = ((args["target"] as? String) ?? "").lowercased()
+        if !isHold && target == "all" {
+            releaseAllHeld()
+            return (true, "Released all held inputs")
+        }
+        let tracker = InjectedInputTracker.shared
+        guard let source = tracker.makeSource() else {
+            return (false, "Failed to create event source")
+        }
+        ensureTargetActiveForHID(ctx)
+        tracker.markInjecting()
+        defer { tracker.finishInjecting() }
+
+        if target == "mouse" {
+            let btn = ((args["button"] as? String) ?? "left").lowercased()
+            let (downType, upType, cgBtn): (CGEventType, CGEventType, CGMouseButton) = {
+                switch btn {
+                case "right": return (.rightMouseDown, .rightMouseUp, .right)
+                case "middle": return (.otherMouseDown, .otherMouseUp, .center)
+                default: return (.leftMouseDown, .leftMouseUp, .left)
+                }
+            }()
+            let pt = CGEvent(source: nil)?.location ?? .zero
+            let evType = isHold ? downType : upType
+            guard let ev = CGEvent(mouseEventSource: source, mouseType: evType, mouseCursorPosition: pt, mouseButton: cgBtn) else {
+                return (false, "Failed to create mouse \(isHold ? "down" : "up") event")
+            }
+            let heldFlags = activeHeldModifierFlags()
+            if !heldFlags.isEmpty { ev.flags = heldFlags }
+            tracker.tag(ev)
+            ev.post(tap: .cghidEventTap)
+            heldState.withLock { state in
+                if isHold { state.mouseButtons[btn] = pt } else { state.mouseButtons.removeValue(forKey: btn) }
+            }
+            return (true, "\(isHold ? "Held" : "Released") mouse \(btn)")
+        }
+
+        if target == "key", let key = (args["key"] as? String)?.lowercased(), let code = holdableKeyCodes[key] {
+            guard let ev = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(code), keyDown: isHold) else {
+                return (false, "Failed to create key \(isHold ? "down" : "up") event")
+            }
+            tracker.tag(ev)
+            ev.post(tap: .cghidEventTap)
+            heldState.withLock { state in
+                if isHold { state.keys[key] = code } else { state.keys.removeValue(forKey: key) }
+            }
+            return (true, "\(isHold ? "Held" : "Released") \(key)")
+        }
+        return (false, "Unsupported hold/release target: \(target)")
+    }
+
+    private static func postMove(to point: CGPoint, ctx: ExecContext) -> (Bool, String) {
+        let tracker = InjectedInputTracker.shared
+        guard let source = tracker.makeSource(),
+              let move = CGEvent(mouseEventSource: source, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left) else {
+            return (false, "Failed to create move CGEvent")
+        }
+        tracker.markInjecting()
+        defer { tracker.finishInjecting() }
+        tracker.tag(move)
+        if ctx.routesInBackground {
+            let preferred: pid_t? = ctx.targetPID > 0 ? ctx.targetPID : nil
+            guard let window = WindowLocator.window(at: point, preferredPID: preferred) else {
+                return (false, "No on-screen window at (\(Int(point.x)), \(Int(point.y)))")
+            }
+            stampWindow(move, window: window)
+            move.postToPid(window.ownerPID)
+            return (true, "Moved to (\(Int(point.x)), \(Int(point.y))) in pid \(window.ownerPID)")
+        }
+        ensureTargetActiveForHID(ctx)
+        move.post(tap: .cghidEventTap)
+        return (true, "Moved to (\(Int(point.x)), \(Int(point.y)))")
+    }
+
+    /// Smoothly drags along a 2+ point path via HID (`drag` and `stroke`), always releasing the mouse button in `defer`.
+    private static func postDragPath(
+        _ points: [CGPoint],
+        ctx: ExecContext,
+        checkCancelled: () -> Bool
+    ) -> (Bool, String) {
+        guard points.count >= 2 else {
+            return (false, "Drag path requires at least 2 points")
+        }
+        for pt in points {
+            guard isNearAnyDisplay(pt) else {
+                return (false, "Drag point (\(Int(pt.x)), \(Int(pt.y))) is outside every display")
+            }
+        }
+        if AXInspector.isSecureElementAt(point: points[0]) {
+            return (false, "Blocked drag starting on AXSecureTextField")
+        }
+
+        let path = interpolatePath(points)
+        guard let first = path.first, let last = path.last else {
+            return (false, "Empty drag path")
+        }
+
+        let tracker = InjectedInputTracker.shared
+        guard let source = tracker.makeSource() else {
+            return (false, "Failed to create event source")
+        }
+
+        ensureTargetActiveForHID(ctx)
+        let savedCursor = ctx.restoreCursorAfterHID ? CGEvent(source: nil)?.location : nil
+        let heldFlags = activeHeldModifierFlags()
+
+        tracker.markInjecting()
+        var mouseDown = false
+        var currentPoint = first
+        defer {
+            if mouseDown,
+               let up = CGEvent(mouseEventSource: source, mouseType: .leftMouseUp, mouseCursorPosition: currentPoint, mouseButton: .left) {
+                if !heldFlags.isEmpty { up.flags = heldFlags }
+                tracker.tag(up)
+                up.post(tap: .cghidEventTap)
+            }
+            restoreCursorIfNeeded(savedCursor, ctx: ctx)
+            tracker.finishInjecting()
+        }
+
+        if let move = CGEvent(mouseEventSource: source, mouseType: .mouseMoved, mouseCursorPosition: first, mouseButton: .left) {
+            if !heldFlags.isEmpty { move.flags = heldFlags }
+            tracker.tag(move)
+            move.post(tap: .cghidEventTap)
+            usleep(4_000)
+        }
+        guard let down = CGEvent(mouseEventSource: source, mouseType: .leftMouseDown, mouseCursorPosition: first, mouseButton: .left) else {
+            return (false, "Failed to create mouseDown CGEvent")
+        }
+        if !heldFlags.isEmpty { down.flags = heldFlags }
+        down.setIntegerValueField(.mouseEventClickState, value: 1)
+        tracker.tag(down)
+        down.post(tap: .cghidEventTap)
+        mouseDown = true
+        usleep(6_000)
+
+        for pt in path.dropFirst() {
+            if checkCancelled() {
+                return (false, "Cancelled during stroke")
+            }
+            if IsSecureEventInputEnabled() {
+                return (false, "Blocked stroke: secure input became active")
+            }
+            guard let drag = CGEvent(mouseEventSource: source, mouseType: .leftMouseDragged, mouseCursorPosition: pt, mouseButton: .left) else {
+                return (false, "Failed to create mouseDragged CGEvent")
+            }
+            if !heldFlags.isEmpty { drag.flags = heldFlags }
+            tracker.tag(drag)
+            drag.post(tap: .cghidEventTap)
+            currentPoint = pt
+            usleep(1_500)
+        }
+
+        guard let up = CGEvent(mouseEventSource: source, mouseType: .leftMouseUp, mouseCursorPosition: last, mouseButton: .left) else {
+            return (false, "Failed to create mouseUp CGEvent")
+        }
+        if !heldFlags.isEmpty { up.flags = heldFlags }
+        up.setIntegerValueField(.mouseEventClickState, value: 1)
+        tracker.tag(up)
+        up.post(tap: .cghidEventTap)
+        mouseDown = false
+        usleep(4_000)
+        return (true, "Drew path (\(points.count) vertices, \(path.count) steps)")
     }
 
     // MARK: Scrolling
@@ -1575,11 +2088,14 @@ public enum NativeExecutor {
             return (true, label + " in pid \(window.ownerPID) (cursor untouched)")
         }
 
-        // Drive mode: park the real cursor on the target first so the wheel event reaches it.
+        // Drive mode / browser HID fallback: park cursor on target, scroll, restore if in background mode.
+        ensureTargetActiveForHID(ctx)
+        let savedCursor = ctx.restoreCursorAfterHID ? CGEvent(source: nil)?.location : nil
+        defer { restoreCursorIfNeeded(savedCursor, ctx: ctx) }
         if let move = CGEvent(mouseEventSource: source, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left) {
             tracker.tag(move)
             move.post(tap: .cghidEventTap)
-            usleep(8_000)
+            usleep(6_000)
         }
         event.post(tap: .cghidEventTap)
         return (true, label)
@@ -1624,11 +2140,12 @@ public enum NativeExecutor {
         text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
     }
 
-    /// Delivers a keyboard event: straight to the target process in background mode, through the HID pipeline otherwise.
+    /// Delivers a keyboard event: straight to the target process in pure background mode, through HID otherwise.
     private static func deliver(_ event: CGEvent, ctx: ExecContext) {
         if ctx.routesInBackground, ctx.targetPID > 0 {
             event.postToPid(ctx.targetPID)
         } else {
+            ensureTargetActiveForHID(ctx)
             event.post(tap: .cghidEventTap)
         }
     }

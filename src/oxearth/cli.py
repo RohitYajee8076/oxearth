@@ -12,7 +12,7 @@ from oxearth.automation import parse_duration_seconds, run_schedule, watch_page_
 from oxearth.demo_server import DemoServer
 from oxearth.lanes.browser import BrowserLane
 from oxearth.lanes.desktop import DesktopLane
-from oxearth.llm import LLMConfig, LiteLLMClient, OfflineDemoLLM, _is_loopback_base_url
+from oxearth.llm import LLMConfig, LLMClient, OfflineDemoLLM, _is_loopback_base_url
 from oxearth.mcp_server import print_mcp_config, serve_stdio
 from oxearth.runner import FlowRunner
 from oxearth.savings import SavingsLedger
@@ -68,7 +68,7 @@ def _make_llm(args: argparse.Namespace, optional_for_heal: bool = False) -> Any:
         # Never silently fall back to heuristic OfflineDemoLLM on real replays!
         return None
     redactor = SecretRedactor.from_environment([cfg.api_key] if cfg.api_key else ())
-    return LiteLLMClient(cfg, redactor=redactor)
+    return LLMClient(cfg, redactor=redactor)
 
 
 def _cmd_run(args: argparse.Namespace) -> int:
@@ -274,7 +274,7 @@ def _cmd_watch(args: argparse.Namespace) -> int:
 def _cmd_demo(args: argparse.Namespace) -> int:
     cfg = LLMConfig.from_env(api_key=args.api_key, base_url=args.base_url, model=args.model)
     use_live = bool(args.live_llm or (cfg.api_key and not args.offline_demo))
-    llm: Any = LiteLLMClient(cfg) if use_live else OfflineDemoLLM()
+    llm: Any = LLMClient(cfg) if use_live else OfflineDemoLLM()
     engine_label = f"{cfg.model} @ {cfg.base_url}" if use_live else "Offline Demo Heuristic (set LLM_API_KEY for live model)"
 
     flow_path = Path(args.out or "flows/demo-invoice-export.oxflow.yaml")
@@ -381,8 +381,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="cmd", required=True)
 
     def add_llm_flags(sp: argparse.ArgumentParser, offline_group: Optional[Any] = None) -> None:
-        sp.add_argument("--api-key", help="OpenAI-compatible / LiteLLM API key")
-        sp.add_argument("--base-url", help="OpenAI-compatible / LiteLLM base URL")
+        sp.add_argument("--api-key", help="Model provider or OpenAI-compatible API key")
+        sp.add_argument("--base-url", help="Model provider or OpenAI-compatible base URL")
         sp.add_argument("--model", help="Model ID")
         (offline_group or sp).add_argument("--offline-demo", action="store_true", help="Use the offline demo planner")
 

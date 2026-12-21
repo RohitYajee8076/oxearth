@@ -784,7 +784,9 @@ public final class OverlayController {
         shape: String?,
         fromPoint: CGPoint? = nil,
         stepNumber: Int? = nil,
-        showLabelCard: Bool = false
+        showLabelCard: Bool = false,
+        eraseTargetId: String? = nil,
+        append: Bool = false
     ) {
         hideWorkItem?.cancel()
         hideWorkItem = nil
@@ -802,17 +804,26 @@ public final class OverlayController {
         if !label.isEmpty { model.label = label }
 
         let targetRect = localBox.map { CGRect(x: $0.x, y: $0.y, width: $0.w, height: $0.h) }
-        let ink = DrawGeometry.makeAnnotations(
-            shape: shape,
-            target: targetRect,
-            point: localPt,
-            arrowFrom: model.arrowFrom,
-            label: (showLabelCard || stepNumber != nil) ? label : "",
-            stepNumber: stepNumber,
-            idPrefix: stepNumber.map { "guide-\($0)" } ?? "ink-\(UUID().uuidString.prefix(8))"
-        )
-        let isErase = DrawGeometry.shapeKind(for: shape) == .erase
-        model.annotations = DrawGeometry.apply(ink, to: isErase ? model.annotations : [])
+        let kind = DrawGeometry.shapeKind(for: shape)
+        let isErase = kind == .erase
+        if isErase {
+            if let tid = eraseTargetId?.trimmingCharacters(in: .whitespacesAndNewlines), !tid.isEmpty {
+                model.annotations.removeAll { $0.id == tid || $0.id.hasPrefix("\(tid)-") }
+            } else {
+                model.annotations = []
+            }
+        } else {
+            let ink = DrawGeometry.makeAnnotations(
+                shape: shape,
+                target: targetRect,
+                point: localPt,
+                arrowFrom: model.arrowFrom,
+                label: (showLabelCard || stepNumber != nil || kind == .label || kind == .card) ? label : "",
+                stepNumber: stepNumber,
+                idPrefix: stepNumber.map { "guide-\($0)" } ?? "ink-\(UUID().uuidString.prefix(8))"
+            )
+            model.annotations = DrawGeometry.apply(ink, to: append ? model.annotations : [])
+        }
         if isErase && model.annotations.isEmpty {
             model.reticlePoint = nil
             model.highlightBox = nil

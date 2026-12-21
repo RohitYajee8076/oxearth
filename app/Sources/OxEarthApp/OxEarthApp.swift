@@ -386,6 +386,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             self?.brain.overlay.updateMicLevel(level)
         }
 
+        // Wire Live Duplex PCM stream & local barge-in end-to-end into BrainBridge -> DuplexLiveAgent!
+        voice.onLivePCMChunk = { [weak self] pcm in
+            Task { @MainActor [weak self] in
+                self?.brain.sendLiveAudioPCM(pcm)
+            }
+        }
+        voice.onBargeIn = {
+            SpeechSynthesizer.shared.bargeInStop()
+        }
+        brain.onLiveFlush = {
+            SpeechSynthesizer.shared.bargeInStop()
+        }
+        brain.onVoiceTranscript = { [weak self] text, _ in
+            guard let self else { return }
+            self.pillUI.inputText = text
+        }
+
         // Final transcript of any dictation that began from the "Hey Earth" wake word.
         voice.onDictationFinal = { [weak self] spoken in
             guard let self else { return }

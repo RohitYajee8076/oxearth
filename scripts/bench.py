@@ -12,7 +12,7 @@ import time
 
 from oxearth.demo_server import DemoServer
 from oxearth.lanes.browser import BrowserLane
-from oxearth.llm import LLMConfig, LiteLLMClient, OfflineDemoLLM
+from oxearth.llm import LLMConfig, LLMClient, OfflineDemoLLM
 from oxearth.runner import FlowRunner
 from oxearth.savings import SavingsLedger
 from oxearth.security.gate import SafetyGate
@@ -31,7 +31,7 @@ def run_benchmark(runs: int = 10, live_llm: bool = False) -> dict:
         raise ValueError("runs must be >= 1")
     # Offline mode must never read .env, so only resolve LLM config for live runs.
     cfg = LLMConfig.from_env() if live_llm else None
-    llm = LiteLLMClient(cfg) if live_llm else OfflineDemoLLM()
+    llm = LLMClient(cfg) if live_llm else OfflineDemoLLM()
     engine = f"{cfg.model} @ {cfg.base_url}" if cfg else "OfflineDemoLLM (local pipeline fixture)"
 
     compile_ms = []

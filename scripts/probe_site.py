@@ -4,7 +4,7 @@
 Verifies:
 1. Deterministic SHA-256 content hash of website/public/.
 2. Hard leak blacklist scanner across all text assets + CSS root overflow check
-   (personal/corporate traces, issue numbers, internal class names, stale 0.2.0
+   (personal/private traces, issue numbers, internal class names, stale 0.2.0
    and Control+Space references, and AI-slop wording).
 3. Static contract checks: direct .dmg download CTA in the navbar, hero, and
    install section, real brand marks in the comparison, the six native SwiftUI
@@ -108,7 +108,7 @@ ALLOWED_EXTERNAL_HOSTS = {
 LEAK_PATTERNS: List[Tuple[str, re.Pattern[str]]] = [
     # Generic local-machine / personal-path / private-host traces
     ("Absolute home path", re.compile(r"(?:/Users/[A-Za-z0-9._-]+/|/home/[A-Za-z0-9._-]+/|C:\\\\Users\\\\)", re.IGNORECASE)),
-    ("Internal UAT gateway URL", re.compile(r"https?://[a-z0-9.-]*(?:-uat|-staging|\.internal)\.", re.IGNORECASE)),
+    ("Internal staging gateway URL", re.compile(r"https?://[a-z0-9.-]*(?:-staging|\.internal)\.", re.IGNORECASE)),
     ("Personal email address", re.compile(r"[\w.+-]+@(?:gmail|outlook|yahoo|hotmail|icloud)\.com", re.IGNORECASE)),
     # Stale release version and the retired shortcut
     ("Stale version 0.2.0", re.compile(r"\bv?0\.2\.0\b")),

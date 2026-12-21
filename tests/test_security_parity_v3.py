@@ -14,7 +14,7 @@ import uuid
 import httpx
 import pytest
 
-from oxearth.llm import LLMConfig, LiteLLMClient
+from oxearth.llm import LLMClient, LLMConfig
 from oxearth.savings import SavingsLedger
 from oxearth.schema import FlowStep
 from oxearth.security.acting import ActingLock, ActingLockError
@@ -49,7 +49,7 @@ def test_egress_local_only_cannot_be_overridden_by_allowlist():
 def test_streaming_planner_checks_egress_before_transport_and_reloads_policy(private_directory, monkeypatch):
     path = private_directory / "egress.json"
     monkeypatch.setattr(EgressPolicy, "default_path", staticmethod(lambda: path))
-    client = LiteLLMClient(LLMConfig("fake-key", "https://planner.example.com/v1", "fixture"))
+    client = LLMClient(LLMConfig("fake-key", "https://planner.example.com/v1", "fixture"))
     requests = []
     redirect = False
 

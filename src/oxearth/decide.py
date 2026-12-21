@@ -7,7 +7,7 @@ import re
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
-from oxearth.llm import LiteLLMClient
+from oxearth.llm import LLMClient
 
 
 VALID_DECISION_KEYS = ("is_risky", "step_verified", "watch_triggered", "needs_replan")
@@ -21,7 +21,7 @@ _FAST_DECIDER_SYSTEM = (
 _WRITE_COMMANDS = {"type_text", "ax_fill", "cdp_fill"}
 _MUTATING_COMMANDS = _WRITE_COMMANDS | {
     "open_app", "open_chrome", "open_folder", "open_url", "click", "double_click", "right_click",
-    "ax_press", "press_key", "cdp_goto", "cdp_click",
+    "drag", "stroke", "ax_press", "press_key", "cdp_goto", "cdp_click",
 }
 _WRITE_VERBS = {
     "write", "type", "enter", "fill", "draft", "paste", "insert", "populate", "create",
@@ -136,13 +136,13 @@ class DecisionResult:
 
 
 class FastDecider:
-    """Batched fast yes/no/risk decision lane over pooled LiteLLMClient. Strictly fail-closed."""
+    """Batched fast yes/no/risk decision lane over pooled LLMClient. Strictly fail-closed."""
 
     def __init__(
         self,
-        llm: Optional[LiteLLMClient],
+        llm: Optional[LLMClient],
         timeout_s: Optional[float] = None,
-        max_tokens: int = 160,
+        max_tokens: int = 800,
     ):
         import os as _os
         if timeout_s is None:
@@ -192,7 +192,7 @@ class FastDecider:
                     _FAST_DECIDER_SYSTEM,
                     user_payload,
                     image_jpeg_b64=image_jpeg_b64,
-                    max_tokens=self.max_tokens,
+                    max_tokens=max(self.max_tokens, 128 * len(requested)),
                 ),
                 timeout=self.timeout_s,
             )

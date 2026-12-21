@@ -260,6 +260,18 @@ public final class ContinuousScreenCapture: NSObject, SCStreamOutput, SCStreamDe
         }
     }
 
+    /// High-resolution native Retina crop for `inspect X Y W H` excluding OxEarth's own overlay windows.
+    public func captureRegionCropJPEG(
+        rect globalRect: CGRect,
+        maxDimension: Int = 960,
+        quality: CGFloat = 0.78
+    ) async -> (jpegBase64: String, cropRect: RectBox, width: Int, height: Int)? {
+        let excluded = stateLock.withLock { excludedWindowIDs }
+        return await ScreenCaptureEngine.captureRegionCropJPEG(
+            rect: globalRect, maxDimension: maxDimension, quality: quality, excludedWindowIDs: excluded
+        )
+    }
+
     private func captureFallback() async -> CapturedFrame? {
         let (generation, excluded) = stateLock.withLock { (startGeneration, excludedWindowIDs) }
         guard let frame = await ScreenCaptureEngine.captureActiveDisplayJPEG(
@@ -520,13 +532,23 @@ public enum ScreenCaptureEngine {
         CGRequestScreenCaptureAccess()
     }
 
-    internal static func excludedApplications(from content: SCShareableContent) -> [SCRunningApplication] {
+    internal static func excludedApplications(
+        from content: SCShareableContent,
+        privateApps: [String] = OxPreferences.privateApps
+    ) -> [SCRunningApplication] {
         let myPID = ProcessInfo.processInfo.processIdentifier
         return content.applications.filter { app in
             if app.processID == myPID { return true }
-            return SecureFieldMask.isPasswordManagerApp(
+            if SecureFieldMask.isPasswordManagerApp(
                 name: app.applicationName,
                 bundleID: app.bundleIdentifier
+            ) {
+                return true
+            }
+            return OxPreferences.isPrivateApp(
+                bundleID: app.bundleIdentifier,
+                name: app.applicationName,
+                in: privateApps
             )
         }
     }
@@ -654,5 +676,61 @@ public enum ScreenCaptureEngine {
         CGImageDestinationAddImage(dest, image, opts as CFDictionary)
         guard CGImageDestinationFinalize(dest) else { return nil }
         return data as Data
+    }
+
+    /// Captures a high-resolution native Retina crop for `inspect X Y W H` while enforcing full password-field privacy.
+    public static func captureRegionCropJPEG(
+        rect globalRect: CGRect,
+        maxDimension: Int = 960,
+        quality: CGFloat = 0.78,
+        excludedWindowIDs: Set<CGWindowID> = []
+    ) async -> (jpegBase64: String, cropRect: RectBox, width: Int, height: Int)? {
+        guard hasScreenRecordingPermission() else { return nil }
+        guard !SecureFieldMask.shouldHoldFrame() else { return nil }
+        let excluded = excludedWindowIDs
+
+        do {
+            let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
+            let center = CGPoint(x: globalRect.midX, y: globalRect.midY)
+            guard let display = content.displays.first(where: { $0.frame.contains(center) })
+                ?? ScreenCaptureEngine.preferredDisplay(from: content) else {
+                return nil
+            }
+            let clipped = globalRect.standardized.intersection(display.frame)
+            guard !clipped.isNull, clipped.width >= 16, clipped.height >= 16 else { return nil }
+
+            let filter = ScreenCaptureEngine.contentFilter(display: display, content: content, excludedWindowIDs: excluded)
+            let localRect = CGRect(
+                x: clipped.minX - display.frame.minX,
+                y: clipped.minY - display.frame.minY,
+                width: clipped.width,
+                height: clipped.height
+            )
+            // Capture at uniform up-to-2x Retina scale preserving exact aspect ratio (never letterbox!).
+            let targetScale = min(2.0, Double(maxDimension) / Double(max(clipped.width, clipped.height)))
+            let outW = max(16, Int((Double(clipped.width) * targetScale).rounded()))
+            let outH = max(16, Int((Double(clipped.height) * targetScale).rounded()))
+
+            let cfg = SCStreamConfiguration()
+            cfg.sourceRect = localRect
+            cfg.width = outW
+            cfg.height = outH
+            cfg.scalesToFit = true
+            cfg.showsCursor = true
+            cfg.capturesAudio = false
+
+            let privacy = SecureFieldMask.evaluateSynchronously()
+            guard !privacy.blocked else { return nil }
+            let cgImage = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: cfg)
+            guard SecureFieldMask.evaluateSynchronously() == privacy else { return nil }
+            let masked = privacy.maskRects.isEmpty ? cgImage
+                : SecureFieldMask.applyMaskRects(privacy.maskRects, to: cgImage, displayBounds: clipped)
+            guard let jpegData = ScreenCaptureEngine.encodeJPEG(masked, quality: quality),
+                  SecureFieldMask.evaluateSynchronously() == privacy else { return nil }
+            let box = RectBox(x: clipped.minX, y: clipped.minY, w: clipped.width, h: clipped.height)
+            return (jpegData.base64EncodedString(), box, masked.width, masked.height)
+        } catch {
+            return nil
+        }
     }
 }

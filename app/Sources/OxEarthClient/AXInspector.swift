@@ -311,6 +311,20 @@ public final class AXInspector {
         }
     }
 
+    /// Fast (~1-2 ms) focused/main window title lookup without walking the element tree.
+    public static func quickWindowTitle(pid: pid_t) -> String? {
+        guard pid > 0, isAccessibilityTrusted(prompt: false) else { return nil }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.08)
+        var winRef: CFTypeRef?
+        if AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &winRef) != .success || winRef == nil {
+            guard AXUIElementCopyAttributeValue(app, kAXMainWindowAttribute as CFString, &winRef) == .success,
+                  winRef != nil else { return nil }
+        }
+        guard let win = winRef, CFGetTypeID(win) == AXUIElementGetTypeID() else { return nil }
+        return stringAttr(win as! AXUIElement, kAXTitleAttribute)
+    }
+
     public static func captureFrontApp(
         targetPID: pid_t? = nil,
         skipBundleID: String = Bundle.main.bundleIdentifier ?? "dev.oxearth.app"

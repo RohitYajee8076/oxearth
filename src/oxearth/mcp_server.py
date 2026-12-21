@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Optional
 from oxearth import __version__
 from oxearth.lanes.browser import BrowserLane
 from oxearth.lanes.desktop import DesktopLane
-from oxearth.llm import LLMConfig, LiteLLMClient, _is_loopback_base_url
+from oxearth.llm import LLMConfig, LLMClient, _is_loopback_base_url
 from oxearth.runner import FlowRunner
 from oxearth.savings import SavingsLedger
 from oxearth.schema import Flow
@@ -71,10 +71,10 @@ TOOLS: List[Dict[str, Any]] = [
 ]
 
 
-def _configured_llm() -> Optional[LiteLLMClient]:
+def _configured_llm() -> Optional[LLMClient]:
     cfg = LLMConfig.from_env()
     if cfg.api_key or _is_loopback_base_url(cfg.base_url):
-        return LiteLLMClient(cfg)
+        return LLMClient(cfg)
     return None
 
 

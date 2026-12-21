@@ -35,7 +35,8 @@ public struct PrivacyDecision: Equatable, Sendable {
 
 /// Live focus is always checked; only the bounded, supplemental window sweep is cached.
 public enum SecureFieldMask {
-    private static let axFocusTimeoutSeconds: Float = 0.25
+    private static let axFocusTimeoutSeconds: Float = 0.50
+    private static let axWindowTimeoutSeconds: TimeInterval = 0.35
     private static let sweepLimit = 250
     private static let sweepBudget: TimeInterval = 0.035
     private static let sweepCache = SweepCache()
@@ -260,6 +261,19 @@ public enum SecureFieldMask {
         systemQueryFailed && appQueryFailed
     }
 
+    /// Pure rule for failing closed on an unreadable browser/auth app.
+    /// Never holds when focus/role/window was inspected OR when AX confirmed the app has zero open windows.
+    public static func shouldHoldUnreadableBrowser(
+        isBrowserOrAuth: Bool,
+        resolvedFocus: Bool,
+        sawReadableRole: Bool,
+        hasWindow: Bool,
+        confirmedNoWindows: Bool
+    ) -> Bool {
+        guard isBrowserOrAuth else { return false }
+        return !resolvedFocus && !sawReadableRole && !hasWindow && !confirmedNoWindows
+    }
+
     /// Pure heuristic check helper (also directly unit-testable without live AX!).
     public static func matchesPasswordHeuristic(role: String?, subrole: String?, label: String?) -> Bool {
         if let r = role, r == "AXSecureTextField" || r == "AXPasswordField" { return true }
@@ -275,42 +289,72 @@ public enum SecureFieldMask {
             return hold(.secureEventInput, "Secure input active")
         }
 
-        let front = NSWorkspace.shared.frontmostApplication
-        let bundleID = front?.bundleIdentifier?.lowercased() ?? ""
-        if bundleID == "com.apple.securityagent" || bundleID == "com.apple.authorizationhost"
-            || front?.localizedName?.lowercased() == "securityagent" {
-            return hold(.authDialog, "System authentication dialog visible")
-        }
-        if isPasswordManagerApp(name: front?.localizedName, bundleID: front?.bundleIdentifier) {
-            return hold(.passwordManager, "Password manager visible")
-        }
-
         guard AXIsProcessTrusted() else {
             return hold(.missingPermission, "Accessibility needed to check for password fields")
         }
 
-        let name = front?.localizedName?.lowercased() ?? ""
-        let electronFramework = front?.bundleURL?.appendingPathComponent("Contents/Frameworks/Electron Framework.framework")
+        let ownPID = ProcessInfo.processInfo.processIdentifier
+        let rawFront = NSWorkspace.shared.frontmostApplication
+        // OxEarth's own windows are excluded from ScreenCaptureKit, so when OxEarth is frontmost
+        // we inspect the topmost non-OxEarth normal window behind us instead of dropping password masks.
+        let front: NSRunningApplication?
+        if let rawFront, rawFront.processIdentifier == ownPID {
+            front = topmostNonSelfApplication(excluding: ownPID)
+        } else {
+            front = rawFront
+        }
+        guard let front else { return .allowed }
+        let pid = front.processIdentifier
+        let bundleID = front.bundleIdentifier?.lowercased() ?? ""
+        if bundleID == "com.apple.securityagent" || bundleID == "com.apple.authorizationhost"
+            || front.localizedName?.lowercased() == "securityagent" {
+            return hold(.authDialog, "System authentication dialog visible")
+        }
+        if isPasswordManagerApp(name: front.localizedName, bundleID: front.bundleIdentifier) {
+            return hold(.passwordManager, "Password manager visible")
+        }
+
+        let name = front.localizedName?.lowercased() ?? ""
+        let electronFramework = front.bundleURL?.appendingPathComponent("Contents/Frameworks/Electron Framework.framework")
         let browser = browserBundleSubstrings.contains { bundleID.contains($0) || name.contains($0) }
             || (electronFramework.map { FileManager.default.fileExists(atPath: $0.path) } ?? false)
-        let sys = AXUIElementCreateSystemWide()
-        AXUIElementSetMessagingTimeout(sys, axFocusTimeoutSeconds)
-        let systemFocus = elementAttr(sys, kAXFocusedUIElementAttribute)
-        let budget = AXBudget(seconds: Double(axFocusTimeoutSeconds))
-        let pid = front?.processIdentifier ?? 0
         let app = pid > 0 ? AXUIElementCreateApplication(pid) : nil
-        let appFocus = app.flatMap { elementAttr($0, kAXFocusedUIElementAttribute, budget) }
-        let window = app.flatMap { elementAttr($0, kAXFocusedWindowAttribute, budget) }
-        let title = window.flatMap { stringAttr($0, kAXTitleAttribute, budget) }
 
+        // Query the window FIRST on its own budget so a slow Chromium/Electron focus query never starves it.
+        let windowBudget = AXBudget(seconds: axWindowTimeoutSeconds)
+        let windowLookup = app.map { resolveWindow(for: $0, budget: windowBudget) }
+            ?? WindowLookup(window: nil, confirmedNoWindows: false, apiDisabled: false)
+        if windowLookup.apiDisabled {
+            return hold(.missingPermission, "Accessibility needed to check for password fields")
+        }
+        let window = windowLookup.window
+        let title = window.flatMap { stringAttr($0, kAXTitleAttribute, windowBudget) }
+
+        // Check auth dialogs immediately while `windowBudget` is still fresh (before slow focus queries).
         if let window, let title, matchesWindowPromptKeyword(title) {
-            let role = stringAttr(window, kAXRoleAttribute, budget)
-            let subrole = stringAttr(window, kAXSubroleAttribute, budget)
-            let modal = (valueAttr(window, kAXModalAttribute, budget) as? Bool) == true
+            let authBudget = AXBudget(seconds: 0.15)
+            let role = stringAttr(window, kAXRoleAttribute, authBudget)
+            let subrole = stringAttr(window, kAXSubroleAttribute, authBudget)
+            let modal = (valueAttr(window, kAXModalAttribute, authBudget) as? Bool) == true
             if role == "AXSheet" || role == "AXDialog" || subrole == "AXDialog" || subrole == "AXSystemDialog" || modal {
                 return hold(.authDialog, "System authentication dialog visible")
             }
         }
+
+        let sys = AXUIElementCreateSystemWide()
+        AXUIElementSetMessagingTimeout(sys, axFocusTimeoutSeconds)
+        let sysFocusRes = copyAttr(sys, kAXFocusedUIElementAttribute)
+        if sysFocusRes.error == .apiDisabled {
+            return hold(.missingPermission, "Accessibility needed to check for password fields")
+        }
+        let systemFocus = asElement(sysFocusRes.ref)
+
+        let budget = AXBudget(seconds: Double(axFocusTimeoutSeconds))
+        let appFocusRes = app.map { copyAttr($0, kAXFocusedUIElementAttribute, budget) }
+        if appFocusRes?.error == .apiDisabled {
+            return hold(.missingPermission, "Accessibility needed to check for password fields")
+        }
+        let appFocus = asElement(appFocusRes?.ref)
 
         var rects: [CGRect] = []
         var resolvedFocus: AXUIElement?
@@ -339,20 +383,22 @@ public enum SecureFieldMask {
             if matchingPID { resolvedFocus = found.element ?? resolvedFocus }
         }
 
-        // Only fail closed when AX cannot read EITHER focus OR the frontmost window — normal webpages
-        // (Excalidraw canvas, YouTube, Google, new tabs) legitimately focus `AXWebArea` with no active input!
-        if resolvedFocus == nil && !sawReadableRole && window == nil {
-            if let title, matchesWindowPromptKeyword(title) {
-                return hold(.authDialog, "Possible system authentication dialog")
-            }
-            if browser || isBrowserOrAuthApp(name: front?.localizedName, bundleID: front?.bundleIdentifier) {
-                return hold(.unreadableFocus, "Browser window could not be inspected")
-            }
+        // Only fail closed when AX cannot read EITHER focus OR any window on a browser/auth app,
+        // and AX did not confirm that the app has zero open windows on this Space.
+        let browserOrAuth = browser || isBrowserOrAuthApp(name: front.localizedName, bundleID: front.bundleIdentifier)
+        if shouldHoldUnreadableBrowser(
+            isBrowserOrAuth: browserOrAuth,
+            resolvedFocus: resolvedFocus != nil,
+            sawReadableRole: sawReadableRole,
+            hasWindow: window != nil,
+            confirmedNoWindows: windowLookup.confirmedNoWindows
+        ) {
+            return hold(.unreadableFocus, "Browser window could not be inspected")
         }
 
         if let window {
             let sweep: [CGRect]
-            if let frame = bounds(of: window, budget: budget) {
+            if let frame = bounds(of: window, budget: AXBudget(seconds: 0.15)) {
                 sweep = sweepCache.rects(pid: pid, window: window, title: title, frame: frame, focus: resolvedFocus) {
                     sweepWindow(window)
                 }
@@ -367,6 +413,58 @@ public enum SecureFieldMask {
         guard !rects.isEmpty else { return .allowed }
         rects.sort { ($0.minX, $0.minY, $0.width, $0.height) < ($1.minX, $1.minY, $1.width, $1.height) }
         return PrivacyDecision(blocked: false, reason: "Sensitive fields masked", kind: .maskedOnly, maskRects: rects)
+    }
+
+    private static func topmostNonSelfApplication(excluding ownPID: pid_t) -> NSRunningApplication? {
+        guard let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
+            return nil
+        }
+        for w in info {
+            let layer = (w[kCGWindowLayer as String] as? Int) ?? 0
+            if layer != 0 { continue }
+            if let alpha = (w[kCGWindowAlpha as String] as? NSNumber)?.doubleValue, alpha <= 0 { continue }
+            guard let pid = (w[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value,
+                  pid > 0, pid != ownPID,
+                  let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated else { continue }
+            return app
+        }
+        return nil
+    }
+
+    private struct WindowLookup {
+        let window: AXUIElement?
+        let confirmedNoWindows: Bool
+        let apiDisabled: Bool
+    }
+
+    private static func resolveWindow(for app: AXUIElement, budget: AXBudget) -> WindowLookup {
+        let focused = copyAttr(app, kAXFocusedWindowAttribute, budget)
+        if focused.error == .apiDisabled {
+            return WindowLookup(window: nil, confirmedNoWindows: false, apiDisabled: true)
+        }
+        if let win = asElement(focused.ref) {
+            return WindowLookup(window: win, confirmedNoWindows: false, apiDisabled: false)
+        }
+
+        let main = copyAttr(app, kAXMainWindowAttribute, budget)
+        if main.error == .apiDisabled {
+            return WindowLookup(window: nil, confirmedNoWindows: false, apiDisabled: true)
+        }
+        if let win = asElement(main.ref) {
+            return WindowLookup(window: win, confirmedNoWindows: false, apiDisabled: false)
+        }
+
+        let windows = copyAttr(app, kAXWindowsAttribute, budget)
+        if windows.error == .apiDisabled {
+            return WindowLookup(window: nil, confirmedNoWindows: false, apiDisabled: true)
+        }
+        if windows.error == .success, let arr = windows.ref as? [AnyObject] {
+            if let first = arr.compactMap(asElement).first {
+                return WindowLookup(window: first, confirmedNoWindows: false, apiDisabled: false)
+            }
+            return WindowLookup(window: nil, confirmedNoWindows: true, apiDisabled: false)
+        }
+        return WindowLookup(window: nil, confirmedNoWindows: false, apiDisabled: false)
     }
 
     private struct FocusResult {
@@ -538,11 +636,15 @@ public enum SecureFieldMask {
         }
     }
 
-    private static func valueAttr(_ el: AXUIElement, _ attr: String, _ budget: AXBudget? = nil) -> CFTypeRef? {
-        guard budget?.prepare(el) != false else { return nil }
+    private static func copyAttr(_ el: AXUIElement, _ attr: String, _ budget: AXBudget? = nil) -> (ref: CFTypeRef?, error: AXError) {
+        guard budget?.prepare(el) != false else { return (nil, .cannotComplete) }
         var ref: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(el, attr as CFString, &ref) == .success else { return nil }
-        return ref
+        let err = AXUIElementCopyAttributeValue(el, attr as CFString, &ref)
+        return err == .success ? (ref, .success) : (nil, err)
+    }
+
+    private static func valueAttr(_ el: AXUIElement, _ attr: String, _ budget: AXBudget? = nil) -> CFTypeRef? {
+        copyAttr(el, attr, budget).ref
     }
 
     private static func parameterizedAttr(

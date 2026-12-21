@@ -60,9 +60,15 @@ _MAC_KEYS = set(string.ascii_lowercase + string.digits + "`-=[]\\;',./") | {
     *(f"f{n}" for n in range(1, 13)),
 }
 _COMMAND_VERBS = {
-    "done", "say", "open", "chrome", "url", "folder", "click", "double", "right", "press",
-    "focus", "fill", "type", "key", "scroll", "wait", "draw", "cdp", "mcp",
+    "done", "say", "answer", "note", "task", "inspect",
+    "open", "chrome", "url", "folder",
+    "click", "double", "right", "move", "drag", "stroke",
+    "hold", "release", "press", "focus", "fill", "type", "key", "scroll", "wait",
+    "draw", "box", "circle", "ellipse", "arrow", "step", "label", "erase", "clear",
+    "cdp", "mcp",
 }
+_HOLDABLE_MODIFIERS = {"cmd", "command", "ctrl", "control", "alt", "option", "shift", "space"}
+_MOUSE_BUTTONS = {"left", "right", "middle"}
 
 
 def normalize_key_combo(raw: str) -> Optional[str]:
@@ -246,7 +252,7 @@ def parse_command_line(raw: str) -> Optional[ParsedCommand]:
             return ParsedCommand(command="done", args={"summary": summary}, intent=summary, done=True, summary=summary, raw=raw)
         return None
 
-    # 4. `say "short status"`
+    # 4. `say "short status"` / `answer "markdown answer card"` / `note "working scratchpad"`
     if verb == "say":
         q = _extract_quoted_or_tail(rest)
         if q is None or q[1]:
@@ -255,6 +261,91 @@ def parse_command_line(raw: str) -> Optional[ParsedCommand]:
         if not txt:
             return None
         return ParsedCommand(command="say", args={"text": txt}, intent=txt, raw=raw)
+
+    if verb == "answer":
+        q = _extract_quoted_or_tail(rest)
+        if q is None or q[1]:
+            return None
+        txt = q[0].strip()
+        if not txt:
+            return None
+        return ParsedCommand(command="answer_card", args={"text": txt}, intent="Answer card", raw=raw)
+
+    if verb == "note":
+        q = _extract_quoted_or_tail(rest)
+        if q is None or q[1]:
+            return None
+        txt = q[0].strip()
+        if not txt:
+            return None
+        return ParsedCommand(command="note", args={"text": txt}, intent=f"Note: {txt[:48]}", raw=raw)
+
+    # 4b. `task add "..."` | `task activate ID` | `task done ID`
+    if verb == "task":
+        sub_parts = rest.split(None, 1)
+        if len(sub_parts) != 2:
+            return None
+        sub, tail = sub_parts[0].lower(), sub_parts[1].strip()
+        if sub == "add":
+            q = _extract_quoted_or_tail(tail)
+            if q is None or q[1] or not q[0].strip():
+                return None
+            title = q[0].strip()
+            return ParsedCommand(command="task_op", args={"op": "add", "title": title}, intent=f"Task + {title[:48]}", raw=raw)
+        if sub in ("activate", "done"):
+            tid = _try_int(tail)
+            if tid is None or tid <= 0:
+                return None
+            return ParsedCommand(command="task_op", args={"op": sub, "id": tid}, intent=f"Task {sub} #{tid}", raw=raw)
+        return None
+
+    # 4c. `inspect X Y W H` (high-resolution Retina crop zoom for next turn)
+    if verb == "inspect":
+        toks = _split_tokens(rest.replace(",", " "))
+        if toks and len(toks) == 4:
+            vals = [_try_int(t) for t in toks]
+            if all(v is not None for v in vals):
+                ix, iy, iw, ih = vals  # type: ignore[misc]
+                if iw > 0 and ih > 0:
+                    return ParsedCommand(
+                        command="inspect",
+                        args={"x": ix, "y": iy, "w": iw, "h": ih},
+                        intent=f"Inspect ({ix}, {iy}, {iw}x{ih})",
+                        raw=raw,
+                    )
+        return None
+
+    # 4d. `hold <modifier|mouse [left|right|middle]>` / `release <modifier|mouse [left|right|middle]|all>`
+    if verb in ("hold", "release"):
+        toks = _split_tokens(rest)
+        if not toks:
+            return None
+        head = toks[0].lower()
+        cmd_name = "hold_input" if verb == "hold" else "release_input"
+        if verb == "release" and head == "all" and len(toks) == 1:
+            return ParsedCommand(command=cmd_name, args={"target": "all"}, intent="Release all held inputs", raw=raw)
+        if head == "mouse":
+            if len(toks) == 1:
+                btn = "left"
+            elif len(toks) == 2 and toks[1].lower() in _MOUSE_BUTTONS:
+                btn = toks[1].lower()
+            else:
+                return None
+            return ParsedCommand(
+                command=cmd_name,
+                args={"target": "mouse", "button": btn},
+                intent=f"{verb.title()} mouse {btn}",
+                raw=raw,
+            )
+        if len(toks) == 1 and head in _HOLDABLE_MODIFIERS:
+            norm = _MODIFIERS.get(head, head)
+            return ParsedCommand(
+                command=cmd_name,
+                args={"target": "key", "key": norm},
+                intent=f"{verb.title()} {norm}",
+                raw=raw,
+            )
+        return None
 
     # 5. `open "Safari"` (strictly require quoted arg or 1-2 clean app-name words without prose)
     if verb == "open":
@@ -347,6 +438,47 @@ def parse_command_line(raw: str) -> Optional[ParsedCommand]:
                 )
         return None
 
+    # 9b. `move X Y`, `drag X1 Y1 X2 Y2`, `stroke X1 Y1 X2 Y2 [X3 Y3 ...]`
+    if verb == "move":
+        toks = _split_tokens(rest.replace(",", " "))
+        if toks and len(toks) == 2:
+            x, y = _try_float(toks[0]), _try_float(toks[1])
+            if x is not None and y is not None:
+                ix, iy = int(round(x)), int(round(y))
+                return ParsedCommand(command="move", args={"x": ix, "y": iy}, intent=f"Move ({ix}, {iy})", raw=raw)
+        return None
+
+    if verb == "drag":
+        toks = _split_tokens(rest.replace(",", " "))
+        if toks and len(toks) == 4:
+            vals = [_try_float(t) for t in toks]
+            if all(v is not None for v in vals):
+                x1, y1, x2, y2 = (int(round(v)) for v in vals)  # type: ignore[arg-type]
+                return ParsedCommand(
+                    command="drag",
+                    args={"x": x1, "y": y1, "x2": x2, "y2": y2},
+                    intent=f"Drag ({x1}, {y1}) -> ({x2}, {y2})",
+                    raw=raw,
+                )
+        return None
+
+    if verb == "stroke":
+        toks = _split_tokens(rest.replace(",", " "))
+        if toks and len(toks) >= 4 and len(toks) % 2 == 0 and len(toks) <= 240:
+            vals = [_try_float(t) for t in toks]
+            if all(v is not None for v in vals):
+                points = [
+                    {"x": int(round(vals[i])), "y": int(round(vals[i + 1]))}  # type: ignore[arg-type]
+                    for i in range(0, len(vals), 2)
+                ]
+                return ParsedCommand(
+                    command="stroke",
+                    args={"points": points},
+                    intent=f"Stroke ({len(points)} pts)",
+                    raw=raw,
+                )
+        return None
+
     # 10. `press #N` (AX press) OR `press <combo>` (key press)
     if verb in ("press", "key"):
         if verb == "press" and _ELEMENT_ID_RE.fullmatch(rest):
@@ -433,9 +565,11 @@ def parse_command_line(raw: str) -> Optional[ParsedCommand]:
                     return ParsedCommand(command="wait", args={"ms": ms}, intent=f"Wait {ms} ms", raw=raw)
         return None
 
-    # 16. `draw circle|arrow|highlight ...`
+    # 16. Visual overlays: `draw <shape> ...` OR direct `box|circle|ellipse|arrow|step|label|erase|clear ...`
     if verb == "draw":
         return _parse_draw_command(rest, raw)
+    if verb in ("box", "circle", "ellipse", "arrow", "step", "label", "erase", "clear"):
+        return _parse_draw_command(f"{verb} {rest}".strip(), raw)
 
     # 17. Live Browser CDP: `cdp goto|click|fill|read ...`
     if verb == "cdp":
@@ -449,10 +583,22 @@ def _parse_draw_command(rest: str, raw: str) -> Optional[ParsedCommand]:
     if not parts:
         return None
     shape = parts[0].lower()
-    if shape not in ("circle", "arrow", "highlight"):
+    if shape not in ("circle", "arrow", "highlight", "box", "ellipse", "step", "label", "erase", "clear"):
         return None
-    tail = parts[1] if len(parts) == 2 else ""
+    tail = parts[1].strip() if len(parts) == 2 else ""
     args: Dict[str, Any] = {"shape": shape}
+
+    if shape == "clear":
+        if tail:
+            return None
+        return ParsedCommand(command="annotate", args=args, intent="Clear overlays", raw=raw)
+
+    if shape == "erase":
+        toks = _split_tokens(tail)
+        if not toks or len(toks) != 1:
+            return None
+        args["target_id"] = toks[0].lstrip("@")
+        return ParsedCommand(command="annotate", args=args, intent=f"Erase @{args['target_id']}", raw=raw)
 
     # Support key=value form as well as positional coordinates
     if re.match(r"\w+\s*=", tail):
@@ -461,15 +607,15 @@ def _parse_draw_command(rest: str, raw: str) -> Optional[ParsedCommand]:
             return None
         for k, v_str in pairs.items():
             num = _try_float(v_str)
-            if k in {"x", "y", "x2", "y2", "w", "h", "r", "radius"}:
+            if k in {"x", "y", "x2", "y2", "w", "h", "r", "radius", "step_number"}:
                 if num is None:
                     return None
                 args[k] = int(round(num))
-            elif k in {"element_id", "label"}:
+            elif k in {"element_id", "label", "id", "target_id"}:
                 args[k] = v_str
             else:
                 return None
-        return ParsedCommand(command="annotate", args=args, intent=f"Draw {shape}", raw=raw)
+        return ParsedCommand(command="annotate", args=args, intent=str(args.get("label") or f"Draw {shape}"), raw=raw)
 
     rem = _split_tokens(tail)
     if rem is None:
@@ -499,10 +645,18 @@ def _parse_draw_command(rest: str, raw: str) -> Optional[ParsedCommand]:
         if len(nums) < 4:
             return None
         args["x"], args["y"], args["x2"], args["y2"] = nums[0], nums[1], nums[2], nums[3]
-    elif shape == "highlight":
+    elif shape in ("highlight", "box", "ellipse"):
         if len(nums) < 4:
             return None
         args["x"], args["y"], args["w"], args["h"] = nums[0], nums[1], nums[2], nums[3]
+    elif shape == "step":
+        if len(nums) < 3:
+            return None
+        args["step_number"], args["x"], args["y"] = nums[0], nums[1], nums[2]
+    elif shape == "label":
+        if len(nums) < 2 or not label:
+            return None
+        args["x"], args["y"] = nums[0], nums[1]
     if label:
         args["label"] = label
     return ParsedCommand(command="annotate", args=args, intent=label or f"Draw {shape}", raw=raw)

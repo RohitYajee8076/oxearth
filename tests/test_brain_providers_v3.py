@@ -181,8 +181,8 @@ def test_sse_truncation_drops_an_unterminated_tail_and_preserves_complete_lines(
 def test_env_selection_and_local_discovery(monkeypatch):
     monkeypatch.setattr("oxearth.llm._read_dotenv_dict", lambda: {"LLM_BASE_URL": "https://untrusted.example/v1"})
     for key in (
-        "LLM_PROVIDER", "LITELLM_API_KEY", "LLM_API_KEY", "OPENAI_API_KEY", "GOOGLE_API_KEY", "GEMINI_API_KEY",
-        "ANTHROPIC_API_KEY", "LITELLM_BASE_URL", "LLM_BASE_URL", "OPENAI_BASE_URL",
+        "LLM_PROVIDER", "LLM_API_KEY", "OPENAI_API_KEY", "GOOGLE_API_KEY", "GEMINI_API_KEY",
+        "ANTHROPIC_API_KEY", "LLM_BASE_URL", "OPENAI_BASE_URL",
     ):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
@@ -191,7 +191,7 @@ def test_env_selection_and_local_discovery(monkeypatch):
     assert cfg.provider == "gemini" and cfg.base_url == "https://generativelanguage.googleapis.com/v1beta"
     assert cfg.api_key == "fixture-gemini"
     monkeypatch.delenv("LLM_PROVIDER")
-    assert LLMConfig.from_env(api_key="fixture", base_url="https://corporate.example/v1").provider == "compatible"
+    assert LLMConfig.from_env(api_key="fixture", base_url="https://gateway.example/v1").provider == "compatible"
     assert LLMConfig.from_env(api_key="fixture", base_url="https://api.anthropic.com/v1").provider == "anthropic"
 
     ports = set()

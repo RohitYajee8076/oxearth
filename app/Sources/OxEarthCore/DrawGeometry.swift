@@ -273,7 +273,7 @@ public enum DrawGeometry {
 
     public static func shapeKind(for shape: String?) -> DrawShapeKind {
         switch (shape ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-        case "circle", "ring", "": return .circle
+        case "circle", "ring", "ellipse", "oval", "": return .circle
         case "arrow": return .arrow
         case "box", "rect", "rectangle": return .box
         case "step": return .step

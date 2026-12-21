@@ -14,7 +14,7 @@ PROVIDERS = {
 }
 
 _ALIASES = {
-    "openai_compatible": "compatible", "litellm": "compatible", "ollama": "compatible",
+    "openai_compatible": "compatible", "ollama": "compatible",
     "lmstudio": "compatible", "vllm": "compatible", "openrouter": "compatible",
     "deepseek": "compatible", "vercel": "compatible", "vercel_ai_gateway": "compatible",
 }

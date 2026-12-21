@@ -294,7 +294,7 @@ public enum LLMProviderChoice: String, CaseIterable, Identifiable, Sendable {
         case "deepseek": return .deepseek
         case "openrouter": return .openrouter
         case "ollama", "lmstudio", "vllm", "local": return .local
-        case "compatible", "openai_compatible", "litellm": return .custom
+        case "compatible", "openai_compatible": return .custom
         default: break
         }
         let base = baseURL.lowercased()

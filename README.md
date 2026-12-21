@@ -48,7 +48,7 @@ Most AI desktop agents hijack your cursor, block you from working while they run
 - **Voice, Push-to-Talk & Live Duplex:** Built-in on-device Apple dictation, **Hold Right Option** Push-to-Talk (zero mid-sentence silence cutoffs), local **"Hey Earth"** wake phrase, optional local ONNX STT, **Speculative Early STT**, and end-to-end **Gemini Live / OpenAI Realtime** full-duplex voice sessions with local barge-in.
 - **MCP Tool Fusion & Saved Workflows:** Call tools from configured Model Context Protocol (MCP) servers mid-task (with approval on external/mutating calls), or pin verified workflows as reusable `.oxflow.yaml` routines and expose them to any MCP client.
 - **Rectangle-Level Password Blackout:** Detected password, OTP, and card fields are painted opaque black in pixels **before** JPEG encoding. Secure input, password managers, and auth dialogs hold capture completely.
-- **Bring Any Model (Cloud or 100% Local):** Works with **OpenAI**, **Anthropic Claude**, **Google Gemini**, **DeepSeek**, **OpenRouter**, **Ollama / LM Studio / vLLM**, and any custom **OpenAI-compatible / LiteLLM** gateway (with automatic non-streaming fallback if an enterprise proxy blocks SSE).
+- **Bring Any Model (Cloud or 100% Local):** Works with **OpenAI**, **Anthropic Claude**, **Google Gemini**, **DeepSeek**, **OpenRouter**, **Ollama / LM Studio / vLLM**, and any custom **OpenAI-compatible** endpoint (with automatic non-streaming fallback if a gateway restricts SSE).
 
 ---
 
@@ -199,7 +199,7 @@ Configure under **Settings (`⌘,`) → Models & Providers** or in `~/.oxearth/.
 | **Google Gemini** | `gemini-2.5-flash`, `gemini-4-*`, Gemini Live | Native provider + Live Duplex audio/video. |
 | **DeepSeek & OpenRouter** | `deepseek-chat`, any OpenRouter vision model | Native provider adapters built in. |
 | **Local (100% Offline)** | **Ollama**, **LM Studio**, **vLLM** (`http://127.0.0.1:11434/v1`) | Zero cloud model calls; pair with local ONNX STT or Apple Dictation. |
-| **Custom OpenAI-Compatible** | **LiteLLM** proxy, enterprise gateways | Auto-detects `reasoning_effort` support and falls back to non-streaming if proxy security filters block SSE. |
+| **Custom OpenAI-Compatible** | Any OpenAI-compatible HTTP endpoint | Auto-detects `reasoning_effort` support and falls back to non-streaming if the gateway restricts SSE. |
 
 ---
 
@@ -212,7 +212,7 @@ Configure under **Settings (`⌘,`) → Models & Providers** or in `~/.oxearth/.
 | Capability | **OxEarth (MIT)** | **[Freefall](https://freefall.run/)** | **[OpenAI Skydive](https://openai.com/index/meet-skydive/)** |
 |---|---|---|---|
 | **License & Pricing** | Free & open-source (MIT) | Free & open-source | Closed-source ($20–$500/mo ChatGPT tiers) |
-| **Model Choice** | OpenAI, Claude, Gemini, DeepSeek, OpenRouter, **Local Ollama/vLLM**, LiteLLM | Hosted & local providers | OpenAI models only |
+| **Model Choice** | OpenAI, Claude, Gemini, DeepSeek, OpenRouter, **Local Ollama/vLLM**, Custom OpenAI-compatible | Hosted & local providers | OpenAI models only |
 | **Parallel Orbits** | Yes (independent desktop + browser + MCP lanes) | Single active loop | Single active loop |
 | **Live Browser CDP + Profile Picker** | Yes (Chrome/Edge CDP + profile discovery) | Desktop-driven | Desktop-driven |
 | **Canvas Drawing (`stroke` / `drag` / `hold`)** | Yes (batched multi-point smooth paths + held modifiers) | Yes | Yes |

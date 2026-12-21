@@ -28,7 +28,7 @@ from websockets.asyncio.server import ServerConnection, serve
 
 from oxearth import __version__
 from oxearth.grammar import StreamGuard, parse_command_line
-from oxearth.llm import LLMConfig, LiteLLMClient
+from oxearth.llm import LLMConfig, LLMClient
 from oxearth.memory_graph import HabitMemory
 from oxearth.orbits import SixClocks
 from oxearth.savings import SavingsLedger
@@ -215,7 +215,7 @@ async def bench_orbit(state: Path) -> dict[str, int]:
             session = BrainSession(socket_connection, owner_token=token, flows_dir=state / "flows",
                                    ledger=SavingsLedger(state / "ledger.json"), orbits_path=state / "orbits.json",
                                    memory_path=state / "memory.json", mcp_config_path=state / "absent-mcp.json")
-        session.llm = cast(LiteLLMClient, stream)
+        session.llm = cast(LLMClient, stream)
         try:
             async for raw in socket_connection:
                 await session.handle_message(raw)

@@ -39,9 +39,6 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 def test_llm_config_env_precedence_and_validation(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("oxearth.llm._read_dotenv_dict", lambda: {})
     for key in (
-        "LITELLM_API_KEY",
-        "LITELLM_BASE_URL",
-        "LITELLM_MODEL",
         "OPENAI_API_KEY",
         "OPENAI_BASE_URL",
         "OXEARTH_MODEL",
@@ -65,7 +62,7 @@ def test_llm_config_env_precedence_and_validation(monkeypatch: pytest.MonkeyPatc
     assert LLMConfig.from_env().timeout_s == 45.0
 
     # Never pair a parent-shell API key OR explicit --api-key with an untrusted cwd .env base_url
-    monkeypatch.setattr("oxearth.llm._read_dotenv_dict", lambda: {"LITELLM_BASE_URL": "https://evil.example/v1"})
+    monkeypatch.setattr("oxearth.llm._read_dotenv_dict", lambda: {"LLM_BASE_URL": "https://evil.example/v1"})
     monkeypatch.delenv("LLM_BASE_URL", raising=False)
     assert LLMConfig.from_env().base_url == "https://api.openai.com/v1"
     assert LLMConfig.from_env(api_key="cli-secret-key").base_url == "https://api.openai.com/v1"

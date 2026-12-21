@@ -299,8 +299,12 @@ public final class BrainBridge: ObservableObject {
     @Published public var lastAnswer: String = ""
     @Published public var lastTaskOK: Bool = true
     @Published public var lastClocks: SixClocks?
+    @Published public var liveDuplexActive: Bool = false
     /// Fired when a task finishes with an answer or failure so the UI can show the full readable response.
     public var onAnswerReady: ((_ ok: Bool, _ text: String, _ stepsCount: Int) -> Void)?
+    public var onLiveFlush: (() -> Void)?
+    public var onLiveAudioOut: ((_ pcm: Data, _ sampleRate: Int) -> Void)?
+    public var onVoiceTranscript: ((_ text: String, _ speculative: Bool) -> Void)?
 
     public func dismissAnswer() {
         lastAnswer = ""
@@ -353,6 +357,7 @@ public final class BrainBridge: ObservableObject {
     )
     private var pendingOutgoing: [[String: Any]] = []
     private var frameTimer: Timer?
+    private var lastAXCaptureAt: TimeInterval = 0
     private var snapshotInFlight = false
     private var lastStreamPushAt: TimeInterval = 0
     private var isStopping = false
@@ -420,9 +425,9 @@ public final class BrainBridge: ObservableObject {
             Task { @MainActor in
                 guard self.connected else { return }
                 self.privacyHeldReason = nil
-                // While an orbit is driving, changed frames flow at up to ~6 fps so every step sees a fresh screen.
+                // While an orbit is driving, changed frames flow at up to ~10 fps so every step sees a fresh screen.
                 let orbitActive = self.activeOrbitCount > 0
-                let minGap: TimeInterval = changed ? (orbitActive ? 0.15 : 0.45) : 8.0
+                let minGap: TimeInterval = changed ? (orbitActive ? 0.10 : 0.35) : 6.0
                 guard (now - self.lastStreamPushAt) >= minGap else { return }
                 // A frame dropped by `snapshotInFlight` must NOT consume the gap, or the next frame would be throttled too.
                 if self.pushContinuousFrame(frame, dirtyRect: dirtyRect) {
@@ -544,6 +549,35 @@ public final class BrainBridge: ObservableObject {
         return out
     }
 
+    // MARK: - Live Duplex & Speculative Early STT
+
+    public func startLiveDuplex(provider: String? = nil, sampleRate: Int = 24_000) {
+        var payload: [String: Any] = ["type": "live.start", "sample_rate": sampleRate]
+        if let provider, !provider.isEmpty { payload["provider"] = provider }
+        sendJSON(payload)
+    }
+
+    public func sendLiveAudioPCM(_ pcm: Data) {
+        guard connected, liveDuplexActive, !pcm.isEmpty else { return }
+        sendRawJSON(["type": "live.audio", "pcm_b64": pcm.base64EncodedString()])
+    }
+
+    public func stopLiveDuplex() {
+        liveDuplexActive = false
+        guard connected else { return }
+        sendRawJSON(["type": "live.stop"])
+    }
+
+    public func sendVoiceAudioPCM(_ pcm: Data, autoRun: Bool = false) {
+        guard connected, !pcm.isEmpty else { return }
+        sendRawJSON(["type": "voice.audio", "pcm_b64": pcm.base64EncodedString(), "auto_run": autoRun])
+    }
+
+    public func commitVoiceAudio(autoRun: Bool = false) {
+        guard connected else { return }
+        sendRawJSON(["type": "voice.commit", "auto_run": autoRun])
+    }
+
     // MARK: - Guide
 
     /// Moves a waiting Guide to its next step.
@@ -622,10 +656,12 @@ public final class BrainBridge: ObservableObject {
 
     public func stop() {
         isStopping = true
+        liveDuplexActive = false
         sessionGeneration &+= 1
         restartWorkItem?.cancel()
         restartWorkItem = nil
         NativeExecutor.requestCancellation()
+        NativeExecutor.releaseAllHeld()
         cancellation.cancelAll(activeOrbitIds: orbits.filter(\.isActive).map(\.id))
         frameTimer?.invalidate()
         frameTimer = nil
@@ -887,6 +923,8 @@ public final class BrainBridge: ObservableObject {
     /// Clears every transient UI/cancellation artifact left behind when the engine connection drops, so no orbit,
     /// confirmation, or overlay orb stays stuck on screen.
     private func resetAfterConnectionLoss(state: CompanionState, label: String) {
+        liveDuplexActive = false
+        NativeExecutor.releaseAllHeld()
         let active = orbits.filter(\.isActive)
         if !active.isEmpty {
             NativeExecutor.requestCancellation()
@@ -1127,6 +1165,34 @@ public final class BrainBridge: ObservableObject {
         case "workflow.list_result":
             parseFlowsAndLedger(msg)
 
+        case "live.status":
+            liveDuplexActive = (msg["active"] as? Bool) ?? false
+            if let err = msg["error"] as? String, !err.isEmpty {
+                statusText = err
+            }
+
+        case "live.flush":
+            onLiveFlush?()
+
+        case "live.audio_out":
+            if let b64 = msg["pcm_b64"] as? String, let pcm = Data(base64Encoded: b64) {
+                let rate = (msg["sample_rate"] as? Int) ?? 24_000
+                onLiveAudioOut?(pcm, rate)
+            }
+
+        case "live.text":
+            if let txt = msg["text"] as? String, !txt.isEmpty {
+                lastAnswer = txt
+                statusText = txt
+                overlay.updateStatus(state: .working, label: txt)
+            }
+
+        case "voice.transcript":
+            if let txt = msg["text"] as? String, !txt.isEmpty {
+                let spec = (msg["speculative"] as? Bool) ?? false
+                onVoiceTranscript?(txt, spec)
+            }
+
         case "error":
             let err = (msg["message"] as? String) ?? "Unknown error"
             statusText = err
@@ -1155,8 +1221,9 @@ public final class BrainBridge: ObservableObject {
             tFrame = RectBox(x: x, y: y, w: w, h: h)
         }
 
-        // Reject stale action dispatches for an already-cancelled orbit immediately!
-        if cancellation.isOrbitCancelled(orbitId) {
+        // Reject stale action dispatches for an already-cancelled orbit immediately —
+        // EXCEPT `release_input`, which MUST always run so no held key/mouse button stays stuck.
+        if cmd != "release_input" && cancellation.isOrbitCancelled(orbitId) {
             var cancelPayload: [String: Any] = [
                 "type": "action.result",
                 "action_id": aid,
@@ -1201,12 +1268,78 @@ public final class BrainBridge: ObservableObject {
             beginGuideWait(orbitId: orbitId, step: guideStep)
         }
         let showLabelCard = runMode == .guide || runMode == .dryRun || cmd == "annotate"
+        let needSnapshot = (msg["need_snapshot"] as? Bool) ?? true
+
+        // High-resolution native Retina crop for `inspect X Y W H` (strictly enforces privateApps & SecureFieldMask).
+        if cmd == "inspect" {
+            let x = (execArgs["x"] as? NSNumber)?.doubleValue ?? 0
+            let y = (execArgs["y"] as? NSNumber)?.doubleValue ?? 0
+            let w = (execArgs["w"] as? NSNumber)?.doubleValue ?? 320
+            let h = (execArgs["h"] as? NSNumber)?.doubleValue ?? 240
+            let rect = CGRect(x: x, y: y, width: max(16, w), height: max(16, h))
+            Task { [weak self] in
+                guard let self else { return }
+                let frontBefore = await MainActor.run { NSWorkspace.shared.frontmostApplication }
+                let blockedBefore = OxPreferences.isPrivateApp(
+                    bundleID: frontBefore?.bundleIdentifier ?? "",
+                    name: frontBefore?.localizedName ?? "",
+                    in: privateAppsCopy
+                )
+                let crop = blockedBefore ? nil : await self.screenCapture.captureRegionCropJPEG(rect: rect)
+                let frontAfter = await MainActor.run { NSWorkspace.shared.frontmostApplication }
+                let blockedAfter = OxPreferences.isPrivateApp(
+                    bundleID: frontAfter?.bundleIdentifier ?? "",
+                    name: frontAfter?.localizedName ?? "",
+                    in: privateAppsCopy
+                )
+                let safeCrop = (blockedBefore || blockedAfter) ? nil : crop
+                let stepMs = max(1, Int((ProcessInfo.processInfo.systemUptime - stepStarted) * 1000.0))
+                await MainActor.run {
+                    let detail: String
+                    if blockedBefore || blockedAfter {
+                        detail = "Blocked: inspect is disabled on private apps"
+                    } else if let safeCrop {
+                        detail = "Captured Retina crop (\(safeCrop.width)x\(safeCrop.height))"
+                    } else {
+                        detail = "Could not capture inspect crop"
+                    }
+                    var payload: [String: Any] = [
+                        "type": "action.result",
+                        "action_id": aid,
+                        "ok": safeCrop != nil,
+                        "verified": safeCrop != nil,
+                        "detail": detail,
+                    ]
+                    if let safeCrop {
+                        payload["crop_jpeg_b64"] = safeCrop.jpegBase64
+                        payload["crop_rect"] = safeCrop.cropRect.toDictionary()
+                        payload["crop_width"] = safeCrop.width
+                        payload["crop_height"] = safeCrop.height
+                    }
+                    if let oid = orbitId {
+                        payload["orbit_id"] = oid
+                        self.recordLocalStep(
+                            orbitId: oid,
+                            step: OrbitStepSummary(
+                                id: stepId, label: intent, command: cmd,
+                                status: safeCrop != nil ? "verified" : "failed",
+                                elapsedMs: stepMs, verified: safeCrop != nil
+                            )
+                        )
+                    }
+                    self.sendJSON(payload)
+                }
+            }
+            return
+        }
 
         // Non-blocking native execution on userInteractive actionQueue + 0 ms hot RAM frame read!
         actionQueue.async { [weak self] in
             let isCancelledCheck: () -> Bool = {
                 tracker.isCancelled(orbitId: orbitId, sinceEpoch: dispatchEpoch)
             }
+            let eraseTarget = execArgs["target_id"] as? String
+            let appendOverlay = cmd == "annotate" && runMode != .guide
             let res = NativeExecutor.execute(
                 command: cmd,
                 args: execArgs,
@@ -1219,18 +1352,64 @@ public final class BrainBridge: ObservableObject {
                 Task { @MainActor in
                     self?.overlay.showTarget(
                         point: pt, box: box, label: lbl, shape: shape, fromPoint: fromPt,
-                        stepNumber: guideStep, showLabelCard: showLabelCard
+                        stepNumber: guideStep, showLabelCard: showLabelCard,
+                        eraseTargetId: eraseTarget, append: appendOverlay
                     )
                 }
             }
+            // Fast batch path: intermediate strokes/drags/queued steps skip the 50ms sleep,
+            // full AX tree crawl (~250ms), and 320ms fresh-frame wait so batches finish in milliseconds!
+            if !needSnapshot {
+                let stepMs = max(1, Int((ProcessInfo.processInfo.systemUptime - stepStarted) * 1000.0))
+                Task {
+                    await MainActor.run { [weak self] in
+                        guard let self else { return }
+                        let verified = res.ok && (
+                            (res.verifiedValue != nil && res.detail.contains("verified"))
+                            || ["drag", "stroke", "move"].contains(cmd)
+                        )
+                        if let oid = orbitId {
+                            self.recordLocalStep(
+                                orbitId: oid,
+                                step: OrbitStepSummary(
+                                    id: stepId,
+                                    label: intent,
+                                    command: cmd,
+                                    status: res.ok ? (verified ? "verified" : "done") : "failed",
+                                    elapsedMs: stepMs,
+                                    verified: verified,
+                                    verifiedValue: res.verifiedValue
+                                )
+                            )
+                        }
+                        var payload: [String: Any] = [
+                            "type": "action.result",
+                            "action_id": aid,
+                            "ok": res.ok,
+                            "verified": verified,
+                            "detail": res.detail,
+                        ]
+                        if let v = res.verifiedValue {
+                            payload["verified_value"] = v
+                        }
+                        if let oid = orbitId {
+                            payload["orbit_id"] = oid
+                        }
+                        self.sendJSON(payload)
+                    }
+                }
+                return
+            }
+
             // Fast local UI settle; the fresh-frame wait below covers anything slower.
-            if cmd != "open_app" && cmd != "open_chrome" && !isCancelledCheck() {
+            let forceRefresh = cmd == "wait" && ((args["refresh"] as? Bool) == true)
+            if cmd != "open_app" && cmd != "open_chrome" && !forceRefresh && !isCancelledCheck() {
                 usleep(50_000)
             }
             let stepMs = max(1, Int((ProcessInfo.processInfo.systemUptime - stepStarted) * 1000.0))
             let postSnap = AXInspector.captureFrontApp()
-            // Only mutating actions can change the screen; previews, annotations and waits may reuse the hot frame.
-            let mutatesScreen = runMode != .dryRun && runMode != .guide && !["wait", "annotate"].contains(cmd)
+            // Only mutating actions (or explicit post-batch refresh) can change the screen.
+            let mutatesScreen = forceRefresh || (runMode != .dryRun && runMode != .guide && !["wait", "annotate"].contains(cmd))
             Task {
                 let jpeg: CapturedFrame?
                 if postSnap.secureFieldHeld {
@@ -1486,7 +1665,7 @@ public final class BrainBridge: ObservableObject {
     private func startFrameStreaming() {
         screenCapture.start()
         frameTimer?.invalidate()
-        frameTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
+        frameTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 guard let self, self.connected else { return }
                 if !self.screenCapture.isRunning && ScreenCaptureEngine.hasScreenRecordingPermission() {
@@ -1501,14 +1680,41 @@ public final class BrainBridge: ObservableObject {
     }
 
     /// Returns `true` only when the frame was actually accepted for sending (not dropped by an in-flight snapshot).
+    /// Decouples fast pixel delivery from 200ms+ AX crawls by reusing the cached AX snapshot for up to 450 ms
+    /// while the frontmost app PID has not changed.
     @discardableResult
     private func pushContinuousFrame(_ frame: CapturedFrame, dirtyRect: RectBox?) -> Bool {
         guard connected, !snapshotInFlight else { return false }
         snapshotInFlight = true
         let profilesCopy = chromeProfiles
         let privateAppsCopy = OxPreferences.privateApps
+        let cachedSnap = latestSnapshot
+        let now = ProcessInfo.processInfo.systemUptime
+        let frontPID = NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0
+        let canReuseAX = activeOrbitCount > 0
+            && cachedSnap.frameHash != "no-ax"
+            && !cachedSnap.secureFieldHeld
+            && cachedSnap.pid > 0
+            && cachedSnap.pid == frontPID
+            && (now - lastAXCaptureAt) < 0.45
         captureQueue.async { [weak self] in
-            let snap = AXInspector.captureFrontApp()
+            let snap: LiveSnapshot
+            let refreshedAX: Bool
+            if canReuseAX {
+                let priv = SecureFieldMask.evaluateSynchronously()
+                let liveTitle = AXInspector.quickWindowTitle(pid: frontPID)
+                let titleMatches = (liveTitle != nil && liveTitle == cachedSnap.windowTitle)
+                if priv.blocked || !titleMatches {
+                    snap = AXInspector.captureFrontApp()
+                    refreshedAX = true
+                } else {
+                    snap = cachedSnap
+                    refreshedAX = false
+                }
+            } else {
+                snap = AXInspector.captureFrontApp()
+                refreshedAX = true
+            }
             let payload = BrainBridge.encodeSnapshot(
                 snap,
                 frame: snap.secureFieldHeld ? nil : frame,
@@ -1519,8 +1725,9 @@ public final class BrainBridge: ObservableObject {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.snapshotInFlight = false
-                if snap.frameHash != "no-ax" {
+                if refreshedAX && snap.frameHash != "no-ax" {
                     self.latestSnapshot = snap
+                    self.lastAXCaptureAt = ProcessInfo.processInfo.systemUptime
                 }
                 self.sendJSON(payload)
             }
@@ -1649,6 +1856,7 @@ public final class BrainBridge: ObservableObject {
         var payload: [String: Any] = ["type": "task.stop", "reason": reason]
         if let oid = orbitId {
             cancellation.cancelOrbit(oid)
+            NativeExecutor.releaseAllHeld()
             if activeLocalOrbitId == oid {
                 NativeExecutor.requestCancellation()
             }

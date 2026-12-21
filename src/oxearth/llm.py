@@ -36,10 +36,7 @@ _DOTENV_ALLOWLIST = {
     "GEMINI_THINKING_BUDGET",
     "GEMINI_COMPUTER_USE",
     "ANTHROPIC_API_KEY",
-    "LITELLM_API_KEY",
-    "LITELLM_BASE_URL",
-    "LITELLM_MODEL",
-    "LITELLM_STT_MODEL",
+    "LLM_STT_MODEL",
     "OPENAI_API_KEY",
     "OPENAI_BASE_URL",
     "DEEPSEEK_API_KEY",
@@ -179,13 +176,13 @@ class LLMConfig:
 
         requested_provider = _get("LLM_PROVIDER")
         named_defaults = compatible_defaults(requested_provider)
-        shell_url = _env("LITELLM_BASE_URL") or _env("LLM_BASE_URL") or _env("OPENAI_BASE_URL")
-        dotenv_url = dotenv.get("LITELLM_BASE_URL") or dotenv.get("LLM_BASE_URL") or dotenv.get("OPENAI_BASE_URL") or ""
+        shell_url = _env("LLM_BASE_URL") or _env("OPENAI_BASE_URL")
+        dotenv_url = dotenv.get("LLM_BASE_URL") or dotenv.get("OPENAI_BASE_URL") or ""
         target_url = base_url or shell_url
         provider = resolve_provider(requested_provider, target_url or dotenv_url or _PROVIDER_DEFAULTS["openai"][0])
         named_key = named_defaults[2] if named_defaults else ""
         # A parent-shell or explicit key must never be sent to a dotenv-only endpoint.
-        any_shell_key = any(_env(k) for k in ("LLM_API_KEY", "LITELLM_API_KEY", "OPENAI_API_KEY",
+        any_shell_key = any(_env(k) for k in ("LLM_API_KEY", "OPENAI_API_KEY",
                                              "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", named_key))
         ignore_dotenv_url = bool(api_key is not None or any_shell_key)
         if not target_url and ignore_dotenv_url:
@@ -196,7 +193,7 @@ class LLMConfig:
         # Named gateways use only their own vendor key (or explicitly configured generic credentials).
         if not named_defaults:
             specific_keys = _PROVIDER_KEYS[provider]
-        key_names = ("LITELLM_API_KEY", "LLM_API_KEY", *specific_keys)
+        key_names = ("LLM_API_KEY", *specific_keys)
         shell_key = next((_env(k) for k in key_names if _env(k)), "")
         resolved_key = api_key if api_key is not None else (
             shell_key or next((dotenv[k] for k in key_names if dotenv.get(k)), "")
@@ -204,13 +201,12 @@ class LLMConfig:
 
         resolved_model = (
             model
-            or _get("LITELLM_MODEL")
             or _get("LLM_MODEL")
             or _get("OXEARTH_MODEL")
             or default_model
             or _PROVIDER_DEFAULTS[provider][1]
         )
-        stt_model = _get("LITELLM_STT_MODEL") or "whisper-1"
+        stt_model = _get("LLM_STT_MODEL") or "whisper-1"
         raw_timeout = _get("LLM_TIMEOUT_SECONDS") or "45"
         timeout_s = float(raw_timeout)
         if not math.isfinite(timeout_s) or timeout_s <= 0:
@@ -266,14 +262,22 @@ def _try_parse_json_line(raw: str) -> Optional[Dict[str, Any]]:
 
 def _extract_json(text: Any) -> Dict[str, Any]:
     s = _normalize_message_content(text).strip()
-    fence = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", s, re.DOTALL)
-    if fence:
-        s = fence.group(1)
-    else:
-        start = s.find("{")
-        end = s.rfind("}")
-        if start != -1 and end != -1 and end > start:
-            s = s[start : end + 1]
+    fence = re.search(r"```(?:json)?\s*(\{.*\})\s*```", s, re.DOTALL)
+    candidates = [fence.group(1), s] if fence else [s]
+    decoder = json.JSONDecoder()
+    for cand in candidates:
+        pos = 0
+        while True:
+            idx = cand.find("{", pos)
+            if idx == -1:
+                break
+            try:
+                parsed, _ = decoder.raw_decode(cand, idx)
+                if isinstance(parsed, dict):
+                    return parsed
+            except json.JSONDecodeError:
+                pass
+            pos = idx + 1
     parsed = json.loads(s)
     if not isinstance(parsed, dict):
         raise ValueError(f"Expected JSON object from LLM, got {type(parsed).__name__}")
@@ -287,7 +291,7 @@ _UNTRUSTED_CONTENT_GUARD = (
 )
 
 
-class LiteLLMClient:
+class LLMClient:
     """Pooled native and OpenAI-compatible client, keeping the legacy planner APIs."""
 
     def __init__(self, config: LLMConfig, redactor: Optional[SecretRedactor] = None):
@@ -298,6 +302,7 @@ class LiteLLMClient:
         self.call_count = 0
         self._async_client: Optional[httpx.AsyncClient] = None
         self._supports_reasoning_effort: bool = True
+        self._prefer_non_streaming: bool = False
 
     def _get_async_client(self) -> httpx.AsyncClient:
         if self._async_client is None or self._async_client.is_closed:
@@ -336,7 +341,7 @@ class LiteLLMClient:
         system_prompt: str,
         user_text: str,
         image_jpeg_b64: Optional[str] = None,
-        max_tokens: int = 512,
+        max_tokens: int = 800,
         stream: bool = False,
         include_reasoning_effort: bool = True,
     ) -> Dict[str, Any]:
@@ -353,30 +358,103 @@ class LiteLLMClient:
         return ("reasoning_effort" in low or "thinkingbudget" in low or "thinkingconfig" in low
                 or ("reasoning" in low and any(w in low for w in ("unsupported", "not supported", "unknown", "invalid", "extra"))))
 
+    @staticmethod
+    def _is_stream_blocked_error(status_code: int, body: str) -> bool:
+        if status_code not in (400, 403, 422, 502):
+            return False
+        low = body.lower()
+        return (
+            "streaming response blocked" in low
+            or "streaming is not supported" in low
+            or ("stream" in low and "blocked" in low)
+        )
+
+    @staticmethod
+    def _extract_finish_reason(data: Any) -> str:
+        if not isinstance(data, dict):
+            return ""
+        choices = data.get("choices")
+        if isinstance(choices, list) and choices and isinstance(choices[0], dict):
+            return str(choices[0].get("finish_reason") or "").lower()
+        candidates = data.get("candidates")
+        if isinstance(candidates, list) and candidates and isinstance(candidates[0], dict):
+            return str(candidates[0].get("finishReason") or "").lower()
+        if data.get("stop_reason"):
+            return str(data.get("stop_reason") or "").lower()
+        incomplete = data.get("incomplete_details")
+        if isinstance(incomplete, dict) and incomplete.get("reason"):
+            return str(incomplete.get("reason") or "").lower()
+        status = str(data.get("status") or "").lower()
+        if status in {"incomplete", "failed", "cancelled"}:
+            return status
+        return ""
+
     async def stream_command_lines(
         self,
         system_prompt: str,
         user_text: str,
         image_jpeg_b64: Optional[str] = None,
-        max_tokens: int = 512,
+        max_tokens: int = 800,
     ) -> AsyncIterator[str]:
         """Legacy string-only stream. Use stream_command_events for termination metadata."""
         async for event in self.stream_command_events(system_prompt, user_text, image_jpeg_b64, max_tokens):
             if isinstance(event, str):
                 yield event
 
+    async def _non_streaming_command_events(
+        self,
+        client: httpx.AsyncClient,
+        system_prompt: str,
+        user_text: str,
+        image_jpeg_b64: Optional[str],
+        max_tokens: int,
+    ) -> Tuple[List[str], StreamEnd]:
+        attempts = [True, False] if self._supports_reasoning_effort else [False]
+        for idx, try_reasoning in enumerate(attempts):
+            request = self.provider.request(
+                system_prompt, user_text, image_jpeg_b64, max_tokens, stream=False, reasoning=try_reasoning,
+            )
+            url = self._provider_url(request.url, role="planner")
+            resp = await client.post(url, headers=request.headers, json=request.payload, follow_redirects=False)
+            if not resp.is_success:
+                body = resp.text
+                if try_reasoning and idx == 0 and self._is_reasoning_effort_rejection(resp.status_code, body):
+                    self._supports_reasoning_effort = False
+                    continue
+                raise RuntimeError(f"LLM HTTP {resp.status_code}: {self.redactor.redact(body, max_length=300)}")
+            data = resp.json()
+            end = StreamEnd(self._extract_finish_reason(data))
+            if end.finish_reason in {"content_filter", "safety", "recitation", "refusal", "incomplete"}:
+                raise RuntimeError(f"LLM stopped without completing the response ({end.finish_reason}).")
+            text = self.provider.response_text(data)
+            raw_lines = text.splitlines()
+            if end.truncated and raw_lines and not text.endswith(("\n", "\r")):
+                raw_lines = raw_lines[:-1]
+            lines = [ln for ln in raw_lines if ln.strip()]
+            return lines, end
+        raise RuntimeError("LLM request failed after reasoning_effort fallback.")
+
     async def stream_command_events(
         self,
         system_prompt: str,
         user_text: str,
         image_jpeg_b64: Optional[str] = None,
-        max_tokens: int = 512,
+        max_tokens: int = 800,
     ) -> AsyncIterator[Union[str, StreamEnd]]:
         """Yield completed lines immediately and a request-local finish event."""
         if not self.config.api_key and not _is_loopback_base_url(self.config.base_url):
             raise RuntimeError("Missing API key. Set LLM_API_KEY in .env or configure a local Ollama URL.")
         self.call_count += 1
         client = self._get_async_client()
+        if self._prefer_non_streaming:
+            lines, end = await self._non_streaming_command_events(
+                client, system_prompt, user_text, image_jpeg_b64, max_tokens,
+            )
+            for ln in lines:
+                yield ln
+            yield end
+            return
+
         attempts = [True, False] if self._supports_reasoning_effort else [False]
 
         for idx, try_reasoning in enumerate(attempts):
@@ -386,6 +464,7 @@ class LiteLLMClient:
             url = self._provider_url(request.url, role="planner")
             guard = StreamGuard()
             end = StreamEnd()
+            fallback_non_streaming = False
             async with client.stream(
                 "POST", url, headers=request.headers, json=request.payload, follow_redirects=False,
             ) as resp:
@@ -394,17 +473,30 @@ class LiteLLMClient:
                     if try_reasoning and idx == 0 and self._is_reasoning_effort_rejection(resp.status_code, body):
                         self._supports_reasoning_effort = False
                         continue
-                    raise RuntimeError(f"LLM HTTP {resp.status_code}: {self.redactor.redact(body, max_length=300)}")
-                async for chunk in sse_events(resp):
-                    for delta in self.provider.deltas(chunk, request):
-                        if delta.finish_reason and not end.truncated:
-                            end = StreamEnd(delta.finish_reason)
-                        completed = guard.feed_lines(delta.text, offset=delta.offset)
-                        if guard.aborted:
-                            raise RuntimeError("Stream integrity guard aborted contradictory provider output.")
-                        for line in completed:
-                            if line.strip():
-                                yield line
+                    if self._is_stream_blocked_error(resp.status_code, body):
+                        self._prefer_non_streaming = True
+                        fallback_non_streaming = True
+                    else:
+                        raise RuntimeError(f"LLM HTTP {resp.status_code}: {self.redactor.redact(body, max_length=300)}")
+                else:
+                    async for chunk in sse_events(resp):
+                        for delta in self.provider.deltas(chunk, request):
+                            if delta.finish_reason and not end.truncated:
+                                end = StreamEnd(delta.finish_reason)
+                            completed = guard.feed_lines(delta.text, offset=delta.offset)
+                            if guard.aborted:
+                                raise RuntimeError("Stream integrity guard aborted contradictory provider output.")
+                            for line in completed:
+                                if line.strip():
+                                    yield line
+            if fallback_non_streaming:
+                lines, end = await self._non_streaming_command_events(
+                    client, system_prompt, user_text, image_jpeg_b64, max_tokens,
+                )
+                for ln in lines:
+                    yield ln
+                yield end
+                return
             if guard.pending and not end.truncated:
                 raise RuntimeError("Stream integrity guard found missing provider output.")
             if end.finish_reason in {"content_filter", "safety", "recitation", "refusal", "incomplete"}:
@@ -420,7 +512,7 @@ class LiteLLMClient:
         system_prompt: str,
         user_text: str,
         image_jpeg_b64: Optional[str] = None,
-        max_tokens: int = 160,
+        max_tokens: int = 800,
     ) -> Dict[str, Any]:
         """Fast pooled async JSON decision call with configurable reasoning effort and automatic fallback."""
         if not self.config.api_key and not _is_loopback_base_url(self.config.base_url):
@@ -454,7 +546,7 @@ class LiteLLMClient:
             system_prompt=system,
             user_text=user_text,
             image_jpeg_b64=jpeg_b64,
-            max_tokens=512,
+            max_tokens=800,
         ):
             parsed = _try_parse_json_line(line)
             if parsed is not None:
@@ -463,7 +555,7 @@ class LiteLLMClient:
     def _chat_json(self, system: str, user: str) -> Dict[str, Any]:
         if not self.config.api_key and not _is_loopback_base_url(self.config.base_url):
             raise RuntimeError(
-                "Missing API key. Set LLM_API_KEY or LITELLM_API_KEY (or point LLM_BASE_URL to local Ollama) "
+                "Missing API key. Set LLM_API_KEY (or point LLM_BASE_URL to local Ollama) "
                 "or pass --offline-demo to test without a key."
             )
         self.call_count += 1
@@ -562,9 +654,6 @@ class LiteLLMClient:
                 raise RuntimeError(f"STT HTTP {resp.status_code}: {safe_body}")
             data = resp.json()
         return str(data.get("text", "")).strip()
-
-
-LLMClient = LiteLLMClient
 
 
 class OfflineDemoLLM:

@@ -17,7 +17,7 @@ import pytest
 from oxearth.decide import FastDecider
 from oxearth.grammar import StreamGuard, parse_command_line
 from oxearth.lanes.cdp_browser import LiveBrowserLane, discover_chrome_profiles, resolve_chrome_profile
-from oxearth.llm import LLMConfig, LiteLLMClient
+from oxearth.llm import LLMClient, LLMConfig
 from oxearth.mcp_fusion import MCPToolRegistry, wrap_untrusted_tool_output
 from oxearth.orbits import OrbitManager, OrbitStep, OrbitTask
 from oxearth.savings import SavingsLedger
@@ -92,7 +92,7 @@ def test_llm_stream_raises_on_contradictory_restart(monkeypatch: pytest.MonkeyPa
         ]
         stream = "".join(f"data: {json.dumps(chunk)}\n\n" for chunk in chunks)
         async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(200, text=stream))) as http:
-            client = LiteLLMClient(LLMConfig(api_key="", base_url="http://127.0.0.1:11434/v1", model="fixture"))
+            client = LLMClient(LLMConfig(api_key="", base_url="http://127.0.0.1:11434/v1", model="fixture"))
             monkeypatch.setattr(client, "_get_async_client", lambda: http)
             lines = client.stream_command_lines("system", "prompt")
             assert await lines.__anext__() == 'say "First line"'
@@ -302,7 +302,7 @@ def test_cli_rejects_invalid_invocations(args: List[str], message: str, capsys: 
 def test_doctor_handles_invalid_dotenv_and_keyless_ollama(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture) -> None:
     from oxearth.cli import main
 
-    for key in ("LITELLM_API_KEY", "LLM_API_KEY", "OPENAI_API_KEY", "LITELLM_BASE_URL", "LLM_BASE_URL",
+    for key in ("LLM_API_KEY", "OPENAI_API_KEY", "LLM_BASE_URL",
                 "OPENAI_BASE_URL", "LLM_TIMEOUT_SECONDS", "LLM_PROVIDER"):
         monkeypatch.delenv(key, raising=False)
     dotenv = {"LLM_TIMEOUT_SECONDS": "invalid"}
@@ -1308,15 +1308,15 @@ def test_mcp_tool_registry_safety_gating_cwd_isolation_and_untrusted_wrapping(
 def test_llm_reasoning_effort_uses_env_override(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LLM_REASONING_EFFORT", "medium")
     config = LLMConfig.from_env(api_key="", base_url="http://127.0.0.1:11434/v1")
-    assert LiteLLMClient(config)._build_chat_payload("system", "prompt")["reasoning_effort"] == "medium"
+    assert LLMClient(config)._build_chat_payload("system", "prompt")["reasoning_effort"] == "medium"
 
 
 def test_fast_decider_fail_closed_and_llm_reasoning_effort_fallback() -> None:
     async def _run() -> None:
         # 1. Valid batched decision returns exact booleans
         class GoodLLM:
-            async def ask_fast_json(self, system_prompt, user_text, image_jpeg_b64=None, max_tokens=160):
-                assert max_tokens == 160
+            async def ask_fast_json(self, system_prompt, user_text, image_jpeg_b64=None, max_tokens=800):
+                assert max_tokens == 800
                 return {"is_risky": False, "step_verified": True, "reason": "Safe search verified"}
 
         dec_ok = FastDecider(GoodLLM())
@@ -1349,7 +1349,7 @@ def test_fast_decider_fail_closed_and_llm_reasoning_effort_fallback() -> None:
         res_bad = await FastDecider(BadTypeLLM()).decide_batch(["is_risky"], {"action": "pay"})
         assert res_bad.failed_closed is True and res_bad.is_risky is True
 
-        # 5. LiteLLMClient stream_command_lines & ask_fast_json fall back cleanly if gateway rejects reasoning_effort!
+        # 5. LLMClient stream_command_lines & ask_fast_json fall back cleanly if gateway rejects reasoning_effort!
         seen_payloads: List[Dict[str, Any]] = []
 
         class MockGatewayHandler(BaseHTTPRequestHandler):
@@ -1389,7 +1389,7 @@ def test_fast_decider_fail_closed_and_llm_reasoning_effort_fallback() -> None:
         gw_port = gw.server_address[1]
         threading.Thread(target=gw.serve_forever, daemon=True).start()
         try:
-            client = LiteLLMClient(
+            client = LLMClient(
                 LLMConfig(api_key="", base_url=f"http://127.0.0.1:{gw_port}/v1", model="mock-flash", timeout_s=5.0)
             )
             try:
@@ -2061,7 +2061,7 @@ def test_security_alert6_cwd_dotenv_ignored_and_cleartext_http_llm_rejected(
     with pytest.raises(ValueError, match="HTTPS required"):
         LLMConfig(api_key="k", base_url="http://api.remote-llm.example/v1", model="gpt-4o-mini")
 
-    for k in ("LITELLM_API_KEY", "LLM_API_KEY", "OPENAI_API_KEY", "LITELLM_BASE_URL", "LLM_BASE_URL", "OPENAI_BASE_URL"):
+    for k in ("LLM_API_KEY", "OPENAI_API_KEY", "LLM_BASE_URL", "OPENAI_BASE_URL"):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("LLM_API_KEY", "k")
     monkeypatch.setenv("LLM_BASE_URL", "http://remote.attacker.example/v1")
@@ -2774,3 +2774,315 @@ def test_habit_memory_auto_learning_privacy_and_ws_integration(tmp_path: Path) -
         await sess._cancel_active_task("cleanup", notify=False)
 
     asyncio.run(_run_ws())
+
+
+def test_grammar_and_batched_drag_stroke_move_dispatch(tmp_path: Path) -> None:
+    # 1. Grammar parsing for move, drag, stroke (space and comma forms + strict rejection)
+    mv = parse_command_line("move 120 340")
+    assert mv is not None and mv.command == "move" and mv.args == {"x": 120, "y": 340}
+
+    dr = parse_command_line("drag 100 200 350 420")
+    assert dr is not None and dr.command == "drag" and dr.args == {"x": 100, "y": 200, "x2": 350, "y2": 420}
+
+    st = parse_command_line("stroke 100,200 140,180 180,200")
+    assert st is not None and st.command == "stroke"
+    assert st.args["points"] == [{"x": 100, "y": 200}, {"x": 140, "y": 180}, {"x": 180, "y": 200}]
+
+    assert parse_command_line("stroke 100 200") is None          # < 2 points
+    assert parse_command_line("stroke 100 200 300") is None      # odd coordinates
+    assert parse_command_line("drag 100 200 300") is None        # missing y2
+
+    # 2. BrainSession maps drag/stroke coordinates from image space to screen space & batches with need_snapshot=False
+    class FakeWS:
+        def __init__(self) -> None:
+            self.sent: List[Dict[str, Any]] = []
+
+        async def send(self, data: str) -> None:
+            self.sent.append(json.loads(data))
+
+        async def close(self, code: int = 1000, reason: str = "") -> None:
+            return
+
+    async def _run() -> None:
+        token = generate_owner_token()
+        nonce = "stroke_nonce_1234567890"
+        ws = FakeWS()
+        sess = BrainSession(
+            ws=ws,
+            owner_token=token,
+            flows_dir=tmp_path / "flows",
+            ledger=SavingsLedger(tmp_path / "ledger.json"),
+            orbits_path=tmp_path / "orbits.json",
+            mcp_config_path=tmp_path / "no_mcp.json",
+        )
+        await sess.handle_message(json.dumps({
+            "type": "session.hello", "protocol_version": 2, "client_nonce": nonce,
+            "owner_proof": compute_owner_proof(token, "client", nonce), "mode": "background",
+        }))
+        await sess.handle_message(json.dumps({
+            "type": "frame.update", "frame_hash": "fh-canvas", "front_app": "Google Chrome",
+            "window_title": "JS Paint", "screen_width": 1440, "screen_height": 900,
+            "image_width": 720, "image_height": 450, "elements": [],
+        }))
+
+        class DrawingMockLLM:
+            async def aclose(self) -> None:
+                return
+
+            async def stream_command_lines(
+                self, system_prompt: str, user_text: str, image_jpeg_b64: Any = None, max_tokens: int = 1400,
+            ) -> AsyncIterator[str]:
+                yield 'say "Drawing a cat"'
+                yield "stroke 100 100 150 50 200 100"
+                yield "drag 120 120 180 120"
+                yield 'done "Drew the cat"'
+
+        sess.llm = DrawingMockLLM()
+        await sess.handle_message(json.dumps({"type": "task.run", "task_id": "t-draw", "text": "draw a cat"}))
+
+        seen_ids: set[str] = set()
+        dispatches: List[Dict[str, Any]] = []
+        for _ in range(100):
+            for msg in list(ws.sent):
+                if msg.get("type") == "action.dispatch" and msg["action_id"] not in seen_ids:
+                    seen_ids.add(msg["action_id"])
+                    dispatches.append(msg)
+                    await sess.handle_message(json.dumps({
+                        "type": "action.result", "action_id": msg["action_id"],
+                        "orbit_id": msg["orbit_id"], "ok": True, "verified": True, "detail": "Drew path",
+                    }))
+            if any(m.get("type") == "task.done" and m.get("task_id") == "t-draw" for m in ws.sent):
+                break
+            await asyncio.sleep(0.02)
+
+        assert [d["command"] for d in dispatches] == ["stroke", "drag"]
+        # Image (720x450) -> Screen (1440x900) scales 2x (plus +0.5 pixel center)!
+        assert dispatches[0]["need_snapshot"] is False
+        assert dispatches[0]["args"]["points"][0]["x"] == pytest.approx(201.0)
+        assert dispatches[0]["args"]["points"][1]["y"] == pytest.approx(101.0)
+        assert dispatches[1]["args"]["x"] == pytest.approx(241.0)
+        assert dispatches[1]["args"]["x2"] == pytest.approx(361.0)
+        done = [m for m in ws.sent if m.get("type") == "task.done" and m.get("task_id") == "t-draw"][-1]
+        assert done["ok"] is True
+        await sess._cancel_active_task("cleanup", notify=False)
+
+    asyncio.run(_run())
+
+
+def test_stream_fallback_inspect_tasks_hold_answer_and_live_stt_wiring(tmp_path: Path) -> None:
+    import base64
+    import httpx
+    from oxearth.live.base import AudioDelta, LiveSession, TextDelta, TurnComplete
+
+    # 1. Grammar coverage: inspect, note, task, hold/release, answer, box/ellipse/step/label/erase/clear
+    assert parse_command_line("inspect 100 200 320 180").command == "inspect"
+    assert parse_command_line('note "DP code verified"').command == "note"
+    assert parse_command_line('task add "Draw HLD"').args == {"op": "add", "title": "Draw HLD"}
+    assert parse_command_line("task activate 1").args == {"op": "activate", "id": 1}
+    assert parse_command_line("task done 1").args == {"op": "done", "id": 1}
+    assert parse_command_line("hold shift").args == {"target": "key", "key": "shift"}
+    assert parse_command_line("hold mouse left").args == {"target": "mouse", "button": "left"}
+    assert parse_command_line("release all").args == {"target": "all"}
+    assert parse_command_line('answer "## Result\\nAll tests passed."').command == "answer_card"
+    assert parse_command_line('box 10 20 100 50 "API"').args["shape"] == "box"
+    assert parse_command_line('ellipse 10 20 80 40 "DB"').args["shape"] == "ellipse"
+    assert parse_command_line('step 2 50 60 "Click Run"').args["step_number"] == 2
+    assert parse_command_line('label 50 60 "Cache"').args["shape"] == "label"
+    assert parse_command_line("erase @ink-1").args == {"shape": "erase", "target_id": "ink-1"}
+    assert parse_command_line("clear").args == {"shape": "clear"}
+
+    # 2. HTTP 400 streaming-blocked response automatically falls back to stream=False & drops truncated tail lines
+    calls: List[bool] = []
+
+    def _transport_handler(req: httpx.Request) -> httpx.Response:
+        body = json.loads(req.content.decode("utf-8"))
+        is_stream = bool(body.get("stream"))
+        calls.append(is_stream)
+        if is_stream:
+            return httpx.Response(400, json={"error": {"message": "Streaming response blocked by gateway", "code": "400"}})
+        if "trunc-test" in str(body):
+            return httpx.Response(200, json={
+                "choices": [{"message": {"content": 'say "Part 1"\nclick 500 3'}, "finish_reason": "length"}]
+            })
+        return httpx.Response(200, json={
+            "choices": [{"message": {"content": 'say "Recovered"\ndone "Completed after fallback"'}, "finish_reason": "stop"}]
+        })
+
+    async def _run_stream_fallback() -> None:
+        cfg = LLMConfig(api_key="test-key", base_url="https://api.example.test/v1", model="claude-sonnet-5-5", provider="compatible")
+        client = LLMClient(cfg)
+        client._async_client = httpx.AsyncClient(transport=httpx.MockTransport(_transport_handler))
+        events = [ev async for ev in client.stream_command_events("sys", "usr")]
+        text_lines = [ev for ev in events if isinstance(ev, str)]
+        assert text_lines == ['say "Recovered"', 'done "Completed after fallback"']
+        assert calls == [True, False]
+        assert client._prefer_non_streaming is True
+        # Subsequent turn skips blocked stream=True immediately, and truncated response drops partial trailing line!
+        events2 = [ev async for ev in client.stream_command_events("sys", "trunc-test")]
+        assert [ev for ev in events2 if isinstance(ev, str)] == ['say "Part 1"']
+        assert events2[-1].truncated is True
+        assert calls == [True, False, False]
+        await client.aclose()
+
+    asyncio.run(_run_stream_fallback())
+
+    # 3. End-to-end BrainSession: inspect crop mapping, note/task persistence, hold release safety, answer card, live & early STT!
+    class FakeWS:
+        def __init__(self) -> None:
+            self.sent: List[Dict[str, Any]] = []
+
+        async def send(self, data: str) -> None:
+            self.sent.append(json.loads(data))
+
+        async def close(self, code: int = 1000, reason: str = "") -> None:
+            return
+
+    class FakeLiveSession(LiveSession):
+        def __init__(self) -> None:
+            self.audio_in: List[bytes] = []
+            self.frames_in: List[bytes] = []
+            self._queue: "asyncio.Queue[Any]" = asyncio.Queue()
+
+        async def connect(self) -> None:
+            await self._queue.put(TextDelta("Live hello"))
+            await self._queue.put(TurnComplete())
+
+        async def close(self) -> None:
+            await self._queue.put(None)
+
+        async def send_audio_pcm(self, pcm: bytes) -> None:
+            self.audio_in.append(pcm)
+
+        async def send_frame_jpeg(self, jpeg: bytes) -> None:
+            self.frames_in.append(jpeg)
+
+        async def send_tool_result(self, call_id: str, result: Any, *, is_error: bool = False) -> None:
+            return
+
+        async def receive_events(self):
+            while True:
+                ev = await self._queue.get()
+                if ev is None:
+                    return
+                yield ev
+
+    async def _run_session_checks() -> None:
+        token = generate_owner_token()
+        nonce = "gap8_nonce_1234567890abcd"
+        ws = FakeWS()
+        sess = BrainSession(
+            ws=ws,
+            owner_token=token,
+            flows_dir=tmp_path / "flows",
+            ledger=SavingsLedger(tmp_path / "ledger.json"),
+            orbits_path=tmp_path / "orbits.json",
+            mcp_config_path=tmp_path / "no_mcp.json",
+        )
+        await sess.handle_message(json.dumps({
+            "type": "session.hello", "protocol_version": 2, "client_nonce": nonce,
+            "owner_proof": compute_owner_proof(token, "client", nonce), "mode": "background",
+        }))
+        await sess.handle_message(json.dumps({
+            "type": "frame.update", "frame_hash": "fh-full", "front_app": "Google Chrome",
+            "window_title": "Excalidraw", "screen_width": 1000, "screen_height": 800,
+            "image_width": 1000, "image_height": 800, "elements": [],
+        }))
+
+        seen_payloads: List[Dict[str, Any]] = []
+
+        class InspectTaskLLM:
+            def __init__(self) -> None:
+                self.turn = 0
+
+            async def aclose(self) -> None:
+                return
+
+            async def stream_command_lines(self, system_prompt: str, user_text: str, image_jpeg_b64: Any = None, max_tokens: int = 1600):
+                self.turn += 1
+                seen_payloads.append(json.loads(user_text))
+                if self.turn == 1:
+                    yield 'task add "Zoom and draw box"'
+                    yield "task activate 1"
+                    yield 'note "Remember box coords"'
+                    yield "inspect 200 100 200 100"
+                else:
+                    yield "hold shift"
+                    yield "click 100 50"
+                    yield "task done 1"
+                    yield 'answer "## HLD Ready\\nDrew box cleanly."'
+                    yield 'done "Done"'
+
+        sess.llm = InspectTaskLLM()
+        await sess.handle_message(json.dumps({"type": "task.run", "task_id": "t-gap8", "text": "draw a diagram"}))
+
+        seen_ids: set[str] = set()
+        dispatches: List[Dict[str, Any]] = []
+        for _ in range(120):
+            for msg in list(ws.sent):
+                if msg.get("type") == "action.dispatch" and msg["action_id"] not in seen_ids:
+                    seen_ids.add(msg["action_id"])
+                    dispatches.append(msg)
+                    if msg["command"] == "inspect":
+                        await sess.handle_message(json.dumps({
+                            "type": "action.result", "action_id": msg["action_id"], "orbit_id": msg["orbit_id"],
+                            "ok": True, "verified": True, "detail": "Captured crop",
+                            "crop_jpeg_b64": base64.b64encode(b"FAKEJPEG").decode("ascii"),
+                            "crop_rect": {"x": 200, "y": 100, "w": 200, "h": 100},
+                            "crop_width": 400, "crop_height": 200,
+                        }))
+                    else:
+                        await sess.handle_message(json.dumps({
+                            "type": "action.result", "action_id": msg["action_id"], "orbit_id": msg["orbit_id"],
+                            "ok": True, "verified": True, "detail": "ok",
+                        }))
+            if any(m.get("type") == "task.done" and m.get("task_id") == "t-gap8" for m in ws.sent):
+                break
+            await asyncio.sleep(0.02)
+
+        assert len(seen_payloads) == 2
+        assert seen_payloads[1]["working_notes"] == ["Remember box coords"]
+        assert seen_payloads[1]["task_checklist"][0]["status"] == "active"
+        assert seen_payloads[1]["untrusted_snapshot"]["inspect_region"] == {"x": 200, "y": 100, "w": 200, "h": 100}
+
+        # Turn 2 `click 100 50` in the 400x200 crop of (200, 100, 200x100) maps to global (250.25, 125.25)!
+        click_disp = [d for d in dispatches if d["command"] == "click"][0]
+        assert click_disp["args"]["x"] == pytest.approx(250.25)
+        assert click_disp["args"]["y"] == pytest.approx(125.25)
+        # Guaranteed safe release of held shift in `finally:`!
+        assert any(d["command"] == "release_input" and d["args"].get("target") == "all" for d in dispatches)
+        done = [m for m in ws.sent if m.get("type") == "task.done" and m.get("task_id") == "t-gap8"][-1]
+        assert done["ok"] is True and "HLD Ready" in done["answer"]
+
+        # Verify Live Duplex wiring (`live.start`, `live.audio`, frame forwarding, `live.stop`)
+        fake_live = FakeLiveSession()
+        sess._build_live_session = lambda _pref="": ("gemini", fake_live)  # type: ignore[method-assign]
+        await sess.handle_message(json.dumps({"type": "live.start", "provider": "gemini"}))
+        assert any(m.get("type") == "live.status" and m.get("active") is True for m in ws.sent)
+        pcm_chunk = base64.b64encode(b"\x00\x01" * 480).decode("ascii")
+        await sess.handle_message(json.dumps({"type": "live.audio", "pcm_b64": pcm_chunk}))
+        await sess.handle_message(json.dumps({
+            "type": "frame.update", "frame_hash": "fh-live", "front_app": "Safari",
+            "jpeg_b64": base64.b64encode(b"JPEGBYTES").decode("ascii"), "elements": [],
+        }))
+        await asyncio.sleep(0.03)
+        assert len(fake_live.frames_in) == 1
+        assert any(m.get("type") == "live.text" and m.get("text") == "Live hello" for m in ws.sent)
+        await sess.handle_message(json.dumps({"type": "live.stop"}))
+        assert ws.sent[-1] == {"type": "live.status", "active": False}
+
+        # Verify Speculative Early STT wiring (`voice.audio` + `voice.commit`)
+        async def _fake_stt(_pcm: bytes) -> str:
+            return "open notes"
+
+        sess._early_transcriber = _fake_stt
+        voiced = (b"\x00\x20" * 320)  # 20ms of voiced PCM16 at 16kHz
+        for _ in range(15):
+            await sess.handle_message(json.dumps({"type": "voice.audio", "pcm_b64": base64.b64encode(voiced).decode("ascii")}))
+        await sess.handle_message(json.dumps({"type": "voice.commit"}))
+        assert any(m.get("type") == "voice.transcript" and m.get("text") == "open notes" for m in ws.sent)
+
+        await sess._cancel_active_task("cleanup", notify=False)
+
+    asyncio.run(_run_session_checks())
+
+

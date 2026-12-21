@@ -111,6 +111,23 @@ struct OxEarthClientTests {
         #expect(SecureFieldMask.isFocusQueryUncertain(systemQueryFailed: true, appQueryFailed: true))
         #expect(!SecureFieldMask.isFocusQueryUncertain(systemQueryFailed: true, appQueryFailed: false))
         #expect(!SecureFieldMask.isFocusQueryUncertain(systemQueryFailed: false, appQueryFailed: true))
+
+        // Browser fails closed only when focus, role, and window all failed AND AX did not confirm 0 windows.
+        #expect(SecureFieldMask.shouldHoldUnreadableBrowser(
+            isBrowserOrAuth: true, resolvedFocus: false, sawReadableRole: false, hasWindow: false, confirmedNoWindows: false
+        ))
+        #expect(!SecureFieldMask.shouldHoldUnreadableBrowser(
+            isBrowserOrAuth: true, resolvedFocus: false, sawReadableRole: false, hasWindow: true, confirmedNoWindows: false
+        ))
+        #expect(!SecureFieldMask.shouldHoldUnreadableBrowser(
+            isBrowserOrAuth: true, resolvedFocus: false, sawReadableRole: false, hasWindow: false, confirmedNoWindows: true
+        ))
+        #expect(!SecureFieldMask.shouldHoldUnreadableBrowser(
+            isBrowserOrAuth: true, resolvedFocus: false, sawReadableRole: true, hasWindow: false, confirmedNoWindows: false
+        ))
+        #expect(!SecureFieldMask.shouldHoldUnreadableBrowser(
+            isBrowserOrAuth: false, resolvedFocus: false, sawReadableRole: false, hasWindow: false, confirmedNoWindows: false
+        ))
     }
 
     @Test("AXInspector drops invisible/off-screen elements; NativeExecutor types in 16-unit chunks")
@@ -719,5 +736,80 @@ struct OxEarthClientTests {
             let mode = try FileManager.default.attributesOfItem(atPath: dir.path)[.posixPermissions] as? NSNumber
             #expect(mode?.intValue == 0o700)
         }
+    }
+
+    @Test("NativeExecutor routes browsers/canvases to HID while keeping native AppKit apps on zero-cursor background mode, and interpolates smooth drag paths")
+    func browserHIDRoutingAndPathInterpolation() {
+        #expect(NativeExecutor.requiresPhysicalHIDForCanvasOrBrowser(bundleID: "com.google.Chrome", appName: "Google Chrome"))
+        #expect(NativeExecutor.requiresPhysicalHIDForCanvasOrBrowser(bundleID: "org.mozilla.firefox", appName: "Firefox"))
+        #expect(NativeExecutor.requiresPhysicalHIDForCanvasOrBrowser(bundleID: "com.apple.Safari", appName: "Safari"))
+        #expect(NativeExecutor.requiresPhysicalHIDForCanvasOrBrowser(bundleID: "com.apple.freeform", appName: "Freeform"))
+        #expect(NativeExecutor.requiresPhysicalHIDForCanvasOrBrowser(bundleID: "com.figma.Desktop", appName: "Figma"))
+
+        // Native AppKit apps MUST stay on pure background mode (zero cursor movement), including "Archive Utility" (must NOT match "arc").
+        #expect(!NativeExecutor.requiresPhysicalHIDForCanvasOrBrowser(bundleID: "com.apple.Notes", appName: "Notes"))
+        #expect(!NativeExecutor.requiresPhysicalHIDForCanvasOrBrowser(bundleID: "com.apple.finder", appName: "Finder"))
+        #expect(!NativeExecutor.requiresPhysicalHIDForCanvasOrBrowser(bundleID: "com.apple.TextEdit", appName: "TextEdit"))
+        #expect(!NativeExecutor.requiresPhysicalHIDForCanvasOrBrowser(bundleID: "com.apple.archiveutility", appName: "Archive Utility"))
+        #expect(NativeExecutor.requiresPhysicalHIDForCanvasOrBrowser(bundleID: "company.thebrowser.Browser", appName: "Arc"))
+        #expect(!NativeExecutor.requiresPhysicalHIDForCanvasOrBrowser(bundleID: nil, appName: "FixtureApp"))
+
+        // Web editor overlap check accepts reformatted code pastes and rejects unrelated 1-char mutations.
+        #expect(NativeExecutor.hasMeaningfulWebEditorOverlap(
+            expected: "def coin_change(coins, amount):\n    return 0",
+            actual: "def coin_change(coins, amount):\n  return 0\n",
+            before: "# Online Python compiler"
+        ))
+        #expect(!NativeExecutor.hasMeaningfulWebEditorOverlap(
+            expected: "def coin_change(coins, amount):\n    return 0",
+            actual: "x",
+            before: ""
+        ))
+        #expect(!NativeExecutor.hasMeaningfulWebEditorOverlap(
+            expected: "hello",
+            actual: "hello",
+            before: "hello"
+        ))
+
+        // Overlay geometry preserves explicit (x, y, w, h) for box and ellipse shapes.
+        let boxOv = NativeExecutor.resolveGuideOverlay(
+            args: ["shape": "box", "x": 10, "y": 20, "w": 240, "h": 90, "label": "API"],
+            targetFrame: nil, defaultLabel: "box"
+        )
+        #expect(boxOv.box == RectBox(x: 10, y: 20, w: 240, h: 90))
+        let ellOv = NativeExecutor.resolveGuideOverlay(
+            args: ["shape": "ellipse", "x": 30, "y": 40, "w": 180, "h": 60, "label": "DB"],
+            targetFrame: nil, defaultLabel: "ellipse"
+        )
+        #expect(ellOv.box == RectBox(x: 30, y: 40, w: 180, h: 60))
+
+        // Path interpolation produces smooth intermediate drag steps, keeps endpoints exact, and respects cap.
+        let line = NativeExecutor.interpolatePath([CGPoint(x: 0, y: 0), CGPoint(x: 120, y: 0)], stepDistance: 12)
+        #expect(line.first == CGPoint(x: 0, y: 0))
+        #expect(line.last == CGPoint(x: 120, y: 0))
+        #expect(line.count == 11)
+
+        let longPoly = (0...40).map { CGPoint(x: CGFloat($0) * 100, y: 0) }
+        let capped = NativeExecutor.interpolatePath(longPoly, stepDistance: 10, maxEvents: 60)
+        #expect(capped.count == 60)
+        #expect(capped.first == longPoly.first)
+        #expect(capped.last == longPoly.last)
+
+        // Window occlusion stack detects foreign windows in front of target, skipping own overlay & alpha=0 windows.
+        let stack: [NativeExecutor.WindowStackItem] = [
+            .init(ownerPID: 999, ownerName: "OxEarth", bounds: CGRect(x: 0, y: 0, width: 1440, height: 900), alpha: 1.0),
+            .init(ownerPID: 200, ownerName: "Ghost", bounds: CGRect(x: 0, y: 0, width: 500, height: 500), alpha: 0.0),
+            .init(ownerPID: 300, ownerName: "Slack", bounds: CGRect(x: 100, y: 100, width: 400, height: 300), alpha: 1.0),
+            .init(ownerPID: 100, ownerName: "Google Chrome", bounds: CGRect(x: 0, y: 0, width: 1200, height: 800), alpha: 1.0),
+        ]
+        #expect(NativeExecutor.findOccludingWindow(at: CGPoint(x: 200, y: 200), targetPID: 100, ownPID: 999, stack: stack) == "Slack")
+        #expect(NativeExecutor.findOccludingWindow(at: CGPoint(x: 700, y: 200), targetPID: 100, ownPID: 999, stack: stack) == nil)
+
+        // Full overlay shape kinds (including ellipse, box, step, label, clear/erase).
+        #expect(DrawGeometry.shapeKind(for: "ellipse") == .circle)
+        #expect(DrawGeometry.shapeKind(for: "box") == .box)
+        #expect(DrawGeometry.shapeKind(for: "step") == .step)
+        #expect(DrawGeometry.shapeKind(for: "label") == .label)
+        #expect(DrawGeometry.shapeKind(for: "clear") == .erase)
     }
 }

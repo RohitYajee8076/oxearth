@@ -23,7 +23,7 @@ from oxearth import __version__
 from oxearth.demo_server import DemoServer
 from oxearth.lanes.browser import BrowserLane
 from oxearth.lanes.desktop import DesktopLane
-from oxearth.llm import LLMConfig, LiteLLMClient, OfflineDemoLLM, _is_loopback_base_url
+from oxearth.llm import LLMConfig, LLMClient, OfflineDemoLLM, _is_loopback_base_url
 from oxearth.runner import FlowRunner, WorkflowCancelled
 from oxearth.savings import SavingsLedger
 from oxearth.schema import Flow, FlowStep
@@ -656,7 +656,7 @@ class StudioState:
         cfg = LLMConfig.from_env()
         if cfg.api_key or _is_loopback_base_url(cfg.base_url):
             self.redactor.register(cfg.api_key)
-            return LiteLLMClient(cfg, redactor=self.redactor)
+            return LLMClient(cfg, redactor=self.redactor)
         if allow_offline_demo:
             return OfflineDemoLLM()
         return None
