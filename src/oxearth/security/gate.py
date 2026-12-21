@@ -9,6 +9,7 @@ import json
 import re
 import secrets
 import socket
+import threading
 import time
 from typing import Any, Callable, Dict, Iterable, Optional, Set
 from urllib.parse import urlparse
@@ -282,10 +283,13 @@ class ApprovalTicket:
 
 
 def canonical_origin(url: str) -> str:
-    parsed = urlparse(url)
+    try:
+        parsed = urlparse(url)
+        port = parsed.port
+    except ValueError as exc:
+        raise SecurityPolicyError(f"Blocked malformed URL or invalid port: {url!r}") from exc
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise SecurityPolicyError(f"Blocked unsafe URL scheme or missing host: {url!r}")
-    port = parsed.port
     default_port = 80 if parsed.scheme == "http" else 443
     host = parsed.hostname.lower().rstrip(".")
     if not host:
@@ -465,6 +469,8 @@ class SafetyGate:
         self.strict_decider_fail_closed = strict_decider_fail_closed
         self._hmac_key = secrets.token_bytes(32)
         self._tickets: Dict[str, ApprovalTicket] = {}
+        self._decider_pool: Optional[ThreadPoolExecutor] = None
+        self._decider_pool_lock = threading.Lock()
 
         if not self.allow_test_decider and self.decider_name in FORBIDDEN_LIVE_DECIDERS:
             raise SecurityPolicyError(
@@ -494,14 +500,21 @@ class SafetyGate:
         ).encode("utf-8")
         return hmac.new(self._hmac_key, payload, hashlib.sha256).hexdigest()
 
+    def _get_decider_pool(self) -> ThreadPoolExecutor:
+        with self._decider_pool_lock:
+            if self._decider_pool is None:
+                self._decider_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="oxearth-decider")
+            return self._decider_pool
+
     def _invoke_decider_bounded(self, step: FlowStep, context: Dict[str, Any]) -> Dict[str, Any]:
         assert self.decider_fn is not None
-        pool = ThreadPoolExecutor(max_workers=1)
+        pool = self._get_decider_pool()
         fut = pool.submit(self.decider_fn, step, context)
         try:
             return fut.result(timeout=self.decider_timeout_s)
-        finally:
-            pool.shutdown(wait=False, cancel_futures=True)
+        except Exception:
+            fut.cancel()
+            raise
 
     def validate_provider_url(self, url: str, role: ProviderRole = "planner") -> str:
         """Check the configured egress policy before handing data to a provider transport."""

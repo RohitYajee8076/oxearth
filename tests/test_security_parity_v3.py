@@ -483,3 +483,54 @@ def test_gate_preflights_provider_egress_and_denies_strict_decider_errors():
     assert "private provider" not in str(error.value)
     assert calls == ["https://decider.example.com"]
     assert SafetyGate(decider_fn=unavailable).evaluate("run", routine).requires_confirm
+
+
+def test_gate_bounded_decider_pool_invalid_port_and_tar_symlink_traversal(tmp_path: Path):
+    import importlib.util
+    import tarfile
+    import threading
+    import time
+    from oxearth.security.gate import validate_destination_url
+
+    # 1. Invalid / out-of-range URL ports fail closed with SecurityPolicyError (never raw ValueError!)
+    gate = SafetyGate()
+    for bad_url in ("https://example.com:99999/", "https://example.com:abc/", "http://[::1]:99999/"):
+        with pytest.raises(SecurityPolicyError):
+            validate_destination_url(bad_url)
+        bad_step = FlowStep("s1", "browser", "goto", "Navigate", value=bad_url)
+        with pytest.raises(SecurityPolicyError):
+            gate.evaluate("run", bad_step, origin=bad_url)
+
+    # 2. Repeated decider timeouts NEVER spawn unbounded threads (bounded pool max_workers=2)!
+    def slow_decider(_step, _ctx):
+        time.sleep(0.15)
+        return {"risk": "low"}
+
+    slow_gate = SafetyGate(decider_fn=slow_decider, decider_timeout_s=0.01)
+    routine = FlowStep("low", "desktop", "desktop_click", "Open item")
+    before_threads = threading.active_count()
+    for _ in range(10):
+        verdict = slow_gate.evaluate("run", routine)
+        assert verdict.requires_confirm is True
+    peak_threads = threading.active_count()
+    assert peak_threads - before_threads <= 2, f"Leaked decider threads: {before_threads} -> {peak_threads}"
+
+    # 3. bundle_brain.validate_tar_member blocks leading `../` symlink escapes while allowing in-root relative symlinks!
+    spec = importlib.util.spec_from_file_location("bundle_brain", Path(__file__).resolve().parents[1] / "scripts" / "bundle_brain.py")
+    assert spec and spec.loader
+    bb = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(bb)
+
+    root = tmp_path / "extract"
+    root.mkdir()
+    evil = tarfile.TarInfo("a")
+    evil.type = tarfile.SYMTYPE
+    evil.linkname = "../evil"
+    with pytest.raises(bb.BrainError, match="escaping archive root"):
+        bb.validate_tar_member(evil, root.resolve())
+
+    safe_rel = tarfile.TarInfo("python/bin/python3")
+    safe_rel.type = tarfile.SYMTYPE
+    safe_rel.linkname = "../lib/python3.12"
+    bb.validate_tar_member(safe_rel, root.resolve())
+

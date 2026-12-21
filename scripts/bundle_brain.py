@@ -217,6 +217,23 @@ def local_uv_python() -> Optional[Path]:
     return best[1] if best else None
 
 
+def validate_tar_member(member: tarfile.TarInfo, target_root: Path) -> None:
+    """Reject path traversal, absolute paths, and symlink/hardlink escapes outside `target_root`."""
+    name = Path(member.name)
+    if name.is_absolute() or ".." in name.parts:
+        raise BrainError(f"unsafe path in archive: {member.name}")
+    dest = (target_root / name).resolve(strict=False)
+    if not dest.is_relative_to(target_root):
+        raise BrainError(f"archive member escapes target: {member.name}")
+    if member.issym() or member.islnk():
+        if os.path.isabs(member.linkname):
+            raise BrainError(f"unsafe absolute link in archive: {member.name} -> {member.linkname}")
+        link_base = dest.parent if member.issym() else target_root
+        resolved_link = (link_base / member.linkname).resolve(strict=False)
+        if not resolved_link.is_relative_to(target_root):
+            raise BrainError(f"unsafe link escaping archive root: {member.name} -> {member.linkname}")
+
+
 def download_pinned_python() -> Path:
     cache = BUILD / "brain-cache"
     cache.mkdir(parents=True, exist_ok=True)
@@ -235,14 +252,12 @@ def download_pinned_python() -> Path:
     if target.exists():
         shutil.rmtree(target)
     target.mkdir()
+    target_root = target.resolve()
     with tarfile.open(archive, "r:gz") as tar:
-        for member in tar.getmembers():
-            name = Path(member.name)
-            if name.is_absolute() or ".." in name.parts:
-                raise BrainError(f"unsafe path in archive: {member.name}")
-            if member.issym() and (os.path.isabs(member.linkname) or ".." in Path(member.linkname).parts[1:]):
-                raise BrainError(f"unsafe symlink in archive: {member.name} -> {member.linkname}")
-        tar.extractall(target)
+        members = tar.getmembers()
+        for member in members:
+            validate_tar_member(member, target_root)
+        tar.extractall(target_root, members=members, filter="data")
     return target / "python"
 
 
